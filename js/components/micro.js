@@ -954,11 +954,292 @@
     }
   }
 
+  const segMemory = {};
+
+  function buildDisplacementSVGDataUri() {
+    const svg = [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 56" width="160" height="56">',
+      '<defs>',
+      '<linearGradient id="gx" x1="0" y1="0" x2="1" y2="0">',
+      '<stop offset="0%" stop-color="rgb(255,128,128)"/>',
+      '<stop offset="16%" stop-color="rgb(128,128,128)"/>',
+      '<stop offset="84%" stop-color="rgb(128,128,128)"/>',
+      '<stop offset="100%" stop-color="rgb(0,128,128)"/>',
+      '</linearGradient>',
+      '<linearGradient id="gy" x1="0" y1="0" x2="0" y2="1">',
+      '<stop offset="0%" stop-color="rgb(128,255,128)"/>',
+      '<stop offset="22%" stop-color="rgb(128,128,128)"/>',
+      '<stop offset="78%" stop-color="rgb(128,128,128)"/>',
+      '<stop offset="100%" stop-color="rgb(128,0,128)"/>',
+      '</linearGradient>',
+      '</defs>',
+      '<rect width="160" height="56" rx="28" fill="rgb(128,128,128)"/>',
+      '<rect width="160" height="56" rx="28" fill="url(#gx)" style="mix-blend-mode:hard-light"/>',
+      '<rect width="160" height="56" rx="28" fill="url(#gy)" opacity="0.65" style="mix-blend-mode:hard-light"/>',
+      '</svg>'
+    ].join('');
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+
+  function ensureLiquidGlassSVG() {
+    if (document.getElementById('ios26-liquid-glass')) return;
+    const host = document.body || document.documentElement;
+    if (!host) return;
+    const dispUri = buildDisplacementSVGDataUri();
+    const wrap = document.createElement('div');
+    wrap.className = 'bnav-svg-defs';
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.innerHTML = `
+      <svg class="bnav-svg-defs" width="0" height="0" aria-hidden="true">
+        <defs>
+          <filter id="ios26-liquid-glass" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+            <feImage href="${dispUri}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap"/>
+            <feDisplacementMap in="SourceGraphic" in2="dispMap" scale="14" xChannelSelector="R" yChannelSelector="G"/>
+          </filter>
+        </defs>
+      </svg>
+    `;
+    host.appendChild(wrap);
+  }
+
+  function bindLiquidSegs(rootEl = document) {
+    if (!rootEl) return;
+    ensureLiquidGlassSVG();
+    const list = [];
+    if (rootEl.classList?.contains('tx-seg-ctrl')) list.push(rootEl);
+    rootEl.querySelectorAll?.('.tx-seg-ctrl').forEach((el) => list.push(el));
+
+    list.forEach((ctrl, listIdx) => {
+      const tabs = [...ctrl.children].filter((ch) => ch.classList?.contains('tx-seg-btn'));
+      if (tabs.length < 2) return;
+
+      if (ctrl.dataset.lgBound === '1' && ctrl.querySelector('.lg-seg-droplet')) {
+        ctrl._lgSync?.();
+        return;
+      }
+      ctrl.dataset.lgBound = '1';
+
+      let droplet = ctrl.querySelector('.lg-seg-droplet');
+      if (!droplet) {
+        droplet = document.createElement('div');
+        droplet.className = 'lg-seg-droplet';
+        droplet.setAttribute('aria-hidden', 'true');
+        droplet.innerHTML = '<div class="lg-seg-refract"></div>';
+        ctrl.insertBefore(droplet, ctrl.firstChild);
+      }
+
+      const segKey = ctrl.dataset.segkey || `seg_${tabs.map((b) => b.textContent.trim()).join('|')}_${listIdx}`;
+      const activeIdx = Math.max(0, tabs.findIndex((b) => b.classList.contains('active')));
+      const prev = segMemory[segKey];
+      const sp = {
+        pos: prev ? Math.max(-0.25, Math.min(tabs.length - 0.75, prev.pos)) : activeIdx,
+        target: activeIdx,
+        vel: prev ? prev.vel : 0,
+        raf: 0,
+        isDragging: false
+      };
+
+      const renderDropletAt = (pos, vel = 0) => {
+        const clamped = Math.max(-0.22, Math.min(tabs.length - 0.78, pos));
+        const speed = Math.min(1.6, Math.abs(vel));
+        const stretchX = sp.isDragging ? (1 + speed * 0.14) : (1 + speed * 0.18);
+        const squashY = sp.isDragging ? (1 - speed * 0.06) : (1 - speed * 0.08);
+        const prismDeg = Math.round(125 + clamped * 44 + vel * 12);
+        droplet.style.setProperty('--prism-angle', `${prismDeg}deg`);
+
+        const hasGeom = tabs.every((t) => (t.offsetWidth || 0) > 0);
+        if (hasGeom) {
+          const base = Math.max(0, Math.min(tabs.length - 1, Math.floor(clamped)));
+          const next = Math.max(0, Math.min(tabs.length - 1, base + 1));
+          const frac = Math.max(0, Math.min(1, clamped - base));
+          const x0 = tabs[base].offsetLeft;
+          const w0 = tabs[base].offsetWidth;
+          const x1 = tabs[next].offsetLeft;
+          const w1 = tabs[next].offsetWidth;
+          let x = x0 + (x1 - x0) * frac;
+          if (clamped < 0) x += clamped * w0;
+          else if (clamped > tabs.length - 1) x += (clamped - (tabs.length - 1)) * w1;
+          const w = w0 + (w1 - w0) * frac;
+          droplet.style.left = '0px';
+          droplet.style.width = `${w.toFixed(2)}px`;
+          droplet.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0) scaleX(${stretchX.toFixed(3)}) scaleY(${squashY.toFixed(3)})`;
+        } else {
+          droplet.style.left = '3px';
+          droplet.style.width = `calc((100% - 6px) / ${tabs.length})`;
+          droplet.style.transform = `translate3d(${(clamped * 100).toFixed(2)}%, 0, 0) scaleX(${stretchX.toFixed(3)}) scaleY(${squashY.toFixed(3)})`;
+        }
+
+        tabs.forEach((btn, idx) => {
+          const dist = Math.abs(idx - clamped);
+          const lens = Math.max(0, 1 - dist * 1.45);
+          btn.style.setProperty('--lens', lens.toFixed(3));
+          btn.classList.toggle('is-lens', dist < 0.45);
+        });
+        segMemory[segKey] = { pos: sp.pos, vel: sp.vel };
+      };
+
+      const animateSpring = (targetIdx) => {
+        sp.target = Math.max(0, Math.min(tabs.length - 1, targetIdx));
+        if (sp.raf) return;
+        let lastTime = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const tick = (now) => {
+          const dt = Math.min(0.032, Math.max(0.008, ((now || Date.now()) - lastTime) / 1000));
+          lastTime = now || Date.now();
+          const k = 320;
+          const c = 20;
+          const force = -k * (sp.pos - sp.target) - c * sp.vel;
+          sp.vel += force * dt;
+          sp.pos += sp.vel * dt;
+          renderDropletAt(sp.pos, sp.vel * 0.12);
+
+          if (Math.abs(sp.pos - sp.target) < 0.002 && Math.abs(sp.vel) < 0.01) {
+            sp.pos = sp.target;
+            sp.vel = 0;
+            sp.raf = 0;
+            renderDropletAt(sp.pos, 0);
+            return;
+          }
+          sp.raf = requestAnimationFrame(tick);
+        };
+        sp.raf = requestAnimationFrame(tick);
+      };
+
+      ctrl._lgSync = () => {
+        const idx = Math.max(0, tabs.findIndex((b) => b.classList.contains('active')));
+        if (Math.abs(idx - sp.target) > 0.01) animateSpring(idx);
+        else renderDropletAt(sp.pos, 0);
+      };
+
+      let pointerActive = false;
+      let dragged = false;
+      let startX = 0;
+      let lastX = 0;
+      let lastTick = Math.round(sp.pos);
+
+      const getPosFromClientX = (cx) => {
+        const hasGeom = tabs.every((t) => (t.getBoundingClientRect?.().width || 0) > 0);
+        if (hasGeom) {
+          for (let i = 0; i < tabs.length; i++) {
+            const r = tabs[i].getBoundingClientRect();
+            const center = r.left + r.width / 2;
+            if (cx <= center) {
+              if (i === 0) return Math.max(-0.22, (cx - center) / Math.max(30, r.width));
+              const prevR = tabs[i - 1].getBoundingClientRect();
+              const prevC = prevR.left + prevR.width / 2;
+              return (i - 1) + Math.max(0, Math.min(1, (cx - prevC) / Math.max(12, center - prevC)));
+            }
+          }
+          const lastR = tabs[tabs.length - 1].getBoundingClientRect();
+          const lastC = lastR.left + lastR.width / 2;
+          return (tabs.length - 1) + Math.min(0.22, (cx - lastC) / Math.max(30, lastR.width));
+        }
+        const rect = ctrl.getBoundingClientRect();
+        const w = rect.width || 240;
+        const slotW = w / tabs.length;
+        const rel = (cx - rect.left - slotW / 2) / slotW;
+        if (rel < 0) return rel * 0.25;
+        if (rel > tabs.length - 1) return (tabs.length - 1) + (rel - (tabs.length - 1)) * 0.25;
+        return rel;
+      };
+
+      const onMove = (e) => {
+        if (!pointerActive) return;
+        const cx = e.clientX ?? e.touches?.[0]?.clientX ?? lastX;
+        if (Math.abs(cx - startX) > 6) {
+          dragged = true;
+          sp.isDragging = true;
+          ctrl.classList.add('is-dragging');
+          droplet.classList.add('is-dragging');
+          if (sp.raf) { window.cancelAnimationFrame?.(sp.raf); sp.raf = 0; }
+        }
+        if (!dragged) return;
+        e.preventDefault?.();
+        const dx = cx - lastX;
+        lastX = cx;
+        const nextPos = getPosFromClientX(cx);
+        const clampedIdx = Math.max(0, Math.min(tabs.length - 1, Math.round(nextPos)));
+        if (clampedIdx !== lastTick) {
+          lastTick = clampedIdx;
+          FM.sound.tap();
+        }
+        sp.vel = Math.max(-4, Math.min(4, dx * 0.14));
+        sp.pos = nextPos;
+        renderDropletAt(sp.pos, Math.max(-2.5, Math.min(2.5, dx * 0.08)));
+      };
+
+      const onEnd = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onEnd);
+        window.removeEventListener('pointercancel', onEnd);
+        if (!pointerActive) return;
+        pointerActive = false;
+        const wasDrag = dragged;
+        dragged = false;
+        sp.isDragging = false;
+        ctrl.classList.remove('is-dragging');
+        droplet.classList.remove('is-dragging');
+        if (wasDrag) {
+          const inertia = Math.max(-0.45, Math.min(0.45, sp.vel * 0.18));
+          const projected = sp.pos + inertia;
+          const targetIdx = Math.max(0, Math.min(tabs.length - 1, Math.round(projected)));
+          const targetTab = tabs[targetIdx];
+          segMemory[segKey] = { pos: sp.pos, vel: sp.vel };
+          if (targetTab) {
+            targetTab._lgDragRelease = true;
+            if (targetTab.classList.contains('active')) {
+              animateSpring(targetIdx);
+            } else {
+              animateSpring(targetIdx);
+              targetTab.click();
+            }
+          } else {
+            animateSpring(targetIdx);
+          }
+        }
+      };
+
+      ctrl.addEventListener('pointerdown', (e) => {
+        if (e.button && e.button !== 0) return;
+        pointerActive = true;
+        dragged = false;
+        startX = e.clientX ?? 0;
+        lastX = startX;
+        lastTick = Math.round(sp.pos);
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onEnd);
+        window.addEventListener('pointercancel', onEnd);
+      });
+
+      // Capture phase records live position before page handlers potentially replace innerHTML
+      ctrl.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.('.tx-seg-btn');
+        if (!btn) return;
+        const idx = tabs.indexOf(btn);
+        if (idx < 0) return;
+        if (btn._lgDragRelease) {
+          btn._lgDragRelease = false;
+          segMemory[segKey] = { pos: sp.pos, vel: sp.vel };
+          return;
+        }
+        segMemory[segKey] = { pos: sp.pos, vel: sp.vel };
+        Promise.resolve().then(() => {
+          if (ctrl.parentNode) animateSpring(idx);
+        });
+      }, true);
+
+      renderDropletAt(sp.pos, 0);
+      if (Math.abs(sp.pos - activeIdx) > 0.004 || Math.abs(sp.vel) > 0.01) {
+        animateSpring(activeIdx);
+      }
+    });
+  }
+
   FM.micro = {
     toast, countUp, confetti,
     biSliderHTML, bindBiSlider,
     rtlSliderHTML, bindRtlSlider,
     bindTitaniumTilt, staggerEntrance,
+    ensureLiquidGlassSVG, bindLiquidSegs,
     openPhotoShowcase, renderShowcaseCanvas
   };
 })(window.FM = window.FM || {});

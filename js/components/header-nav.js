@@ -5,32 +5,6 @@
   const TAB_ORDER = ['dashboard', 'transactions', 'stats', 'settings'];
   let springState = { pos: 0, target: 0, vel: 0, raf: 0, isDragging: false };
 
-  function buildDisplacementSVGDataUri() {
-    // Normal-map pill bevel in RGB: R encodes X refraction around left/right rim, G encodes Y around top/bottom rim, center = 128
-    const svg = [
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 56" width="160" height="56">',
-      '<defs>',
-      '<linearGradient id="gx" x1="0" y1="0" x2="1" y2="0">',
-      '<stop offset="0%" stop-color="rgb(255,128,128)"/>',
-      '<stop offset="16%" stop-color="rgb(128,128,128)"/>',
-      '<stop offset="84%" stop-color="rgb(128,128,128)"/>',
-      '<stop offset="100%" stop-color="rgb(0,128,128)"/>',
-      '</linearGradient>',
-      '<linearGradient id="gy" x1="0" y1="0" x2="0" y2="1">',
-      '<stop offset="0%" stop-color="rgb(128,255,128)"/>',
-      '<stop offset="22%" stop-color="rgb(128,128,128)"/>',
-      '<stop offset="78%" stop-color="rgb(128,128,128)"/>',
-      '<stop offset="100%" stop-color="rgb(128,0,128)"/>',
-      '</linearGradient>',
-      '</defs>',
-      '<rect width="160" height="56" rx="28" fill="rgb(128,128,128)"/>',
-      '<rect width="160" height="56" rx="28" fill="url(#gx)" style="mix-blend-mode:hard-light"/>',
-      '<rect width="160" height="56" rx="28" fill="url(#gy)" opacity="0.65" style="mix-blend-mode:hard-light"/>',
-      '</svg>'
-    ].join('');
-    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
-  }
-
   function renderDropletAt(pos, vel = 0) {
     const drop = document.getElementById('bnav-droplet');
     if (!drop) return;
@@ -118,9 +92,9 @@
         lastTick = clampedIdx;
         FM.sound.tap();
       }
-      springState.vel = dx * 0.14;
+      springState.vel = Math.max(-4, Math.min(4, dx * 0.14));
       springState.pos = nextPos;
-      renderDropletAt(springState.pos, dx * 0.08);
+      renderDropletAt(springState.pos, Math.max(-2.5, Math.min(2.5, dx * 0.08)));
     };
 
     const onEnd = () => {
@@ -133,7 +107,8 @@
       dragged = false;
       springState.isDragging = false;
       if (wasDrag) {
-        const projected = springState.pos + springState.vel * 0.25;
+        const inertia = Math.max(-0.45, Math.min(0.45, springState.vel * 0.18));
+        const projected = springState.pos + inertia;
         const targetIdx = Math.max(0, Math.min(tabs.length - 1, Math.round(projected)));
         const targetTab = tabs[targetIdx];
         animateDropletSpring(targetIdx);
@@ -201,7 +176,7 @@
     const header = document.getElementById('app-header');
     const navWrap = document.getElementById('bottom-nav-wrap');
     const drawerBackdrop = document.getElementById('drawer-backdrop');
-    const dispUri = buildDisplacementSVGDataUri();
+    FM.micro?.ensureLiquidGlassSVG?.();
 
     header.innerHTML = `
       <div class="hdr-user">
@@ -230,14 +205,6 @@
     `;
 
     navWrap.innerHTML = `
-      <svg class="bnav-svg-defs" width="0" height="0" aria-hidden="true">
-        <defs>
-          <filter id="ios26-liquid-glass" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-            <feImage href="${dispUri}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap"/>
-            <feDisplacementMap in="SourceGraphic" in2="dispMap" scale="14" xChannelSelector="R" yChannelSelector="G"/>
-          </filter>
-        </defs>
-      </svg>
       <nav id="bottom-nav" class="bnav-pill-dock" aria-label="Điều hướng">
         <div class="bnav-track" id="bnav-track">
           <div class="bnav-droplet" id="bnav-droplet" aria-hidden="true">
@@ -459,9 +426,7 @@
 
     panel.querySelector('#drw-dark-btn')?.addEventListener('click', async () => {
       FM.sound.tap();
-      FM.state.settings.darkMode = !FM.state.settings.darkMode;
-      await FM.db.setSetting('darkMode', FM.state.settings.darkMode);
-      FM.store.applyVisualSettings();
+      await FM.store.setSetting('darkMode', !FM.state.settings.darkMode);
       renderDrawerContent();
       FM.router.refresh();
     });
@@ -541,8 +506,7 @@
           btn.addEventListener('click', async () => {
             FM.sound.tap();
             const val = btn.dataset.wid === 'all' ? 'all' : Number(btn.dataset.wid);
-            FM.state.settings.activeWalletId = val;
-            await FM.db.setSetting('activeWalletId', val);
+            await FM.store.setSetting('activeWalletId', val);
             FM.sheet.close();
             FM.router.refresh();
           });

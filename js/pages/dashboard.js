@@ -234,8 +234,7 @@
 
     document.getElementById('dash-eye-btn')?.addEventListener('click', async () => {
       FM.sound.tap();
-      FM.state.settings.hideBalance = !FM.state.settings.hideBalance;
-      await FM.db.setSetting('hideBalance', FM.state.settings.hideBalance);
+      await FM.store.setSetting('hideBalance', !FM.state.settings.hideBalance);
       FM.router.refresh();
     });
 

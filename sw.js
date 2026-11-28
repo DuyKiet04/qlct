@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finmaster-ultra-v20';
+const CACHE_NAME = 'finmaster-ultra-v26';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const CORE_ASSETS = [
   './js/components/bottom-sheet.js',
   './js/components/swipe-row.js',
   './js/components/micro.js',
+  './js/components/skeleton.js',
   './js/components/charts.js',
   './js/components/lockscreen.js',
   './js/components/header-nav.js',

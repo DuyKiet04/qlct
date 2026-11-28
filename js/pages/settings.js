@@ -65,25 +65,37 @@
 
         <!-- Group 2: Hệ thống & Giao diện -->
         <div>
-          <div class="field-lbl" style="padding-left:4px;">Giao diện iOS 26 &amp; Bảo mật</div>
+          <div class="field-lbl" style="padding-left:4px;">Chủ đề &amp; Giao diện</div>
           <div class="set-group" style="margin-bottom:0;">
-            <div class="set-row">
-              <div class="ico-box ico-box-sm" style="background:var(--brand-tint);color:var(--brand)"><i class="fa-brands fa-apple"></i></div>
-              <div class="f1">
-                <div class="t-sm fw-6">Liquid Glass iOS 26</div>
-                <div class="t-2xs c-3">Chủ đề chuẩn Apple</div>
+            <div style="padding:10px 12px;border-bottom:1px solid var(--border);">
+              <div class="flex items-c just-b mb-8">
+                <div>
+                  <div class="t-sm fw-7">${(FM.THEMES?.[s.theme] || { name: 'Apple iOS 26' }).name}</div>
+                  <div class="t-2xs c-3">Chủ đề các tập đoàn công nghệ lớn</div>
+                </div>
+                <div class="tx-seg-ctrl tx-seg-sm" data-segkey="set-dark" style="grid-template-columns:repeat(2,minmax(0,1fr));width:116px;">
+                  <button type="button" class="tx-seg-btn ${!s.darkMode ? 'active' : ''}" data-setdark="0">Sáng</button>
+                  <button type="button" class="tx-seg-btn ${s.darkMode ? 'active' : ''}" data-setdark="1">Tối</button>
+                </div>
               </div>
-              <div class="flex g-4">
-                <button type="button" class="pill ${!s.darkMode ? 'active' : ''}" data-setdark="0" style="padding:3px 9px;font-size:10px;">Sáng</button>
-                <button type="button" class="pill ${s.darkMode ? 'active' : ''}" data-setdark="1" style="padding:3px 9px;font-size:10px;">Tối</button>
+              <div class="theme-grid">
+                ${Object.values(FM.THEMES || {}).map((t) => `
+                  <button type="button" class="theme-card ${s.theme === t.id ? 'active' : ''}" data-settheme="${t.id}">
+                    <span class="theme-orb" style="background:linear-gradient(135deg, ${t.accent}, ${t.darkBg});"></span>
+                    <div class="f1" style="min-width:0">
+                      <div class="t-xs fw-7 ellipsis">${t.name}</div>
+                      <div class="t-2xs c-3 ellipsis">${t.sub}</div>
+                    </div>
+                  </button>
+                `).join('')}
               </div>
             </div>
 
             <div class="set-row">
               <div class="ico-box ico-box-sm" style="background:var(--info-bg);color:var(--info)"><i class="fa-solid fa-compress"></i></div>
               <span class="f1 t-sm fw-6">Ép ảnh</span>
-              <div class="flex g-4">
-                ${[50, 100, 200].map((kb) => `<button type="button" class="pill ${s.compressKB === kb ? 'active' : ''}" data-setkb="${kb}" style="padding:2px 7px;font-size:9.5px;">&lt;${kb}K</button>`).join('')}
+              <div class="tx-seg-ctrl tx-seg-sm" data-segkey="set-kb" style="grid-template-columns:repeat(3,minmax(0,1fr));width:154px;">
+                ${[50, 100, 200].map((kb) => `<button type="button" class="tx-seg-btn ${s.compressKB === kb ? 'active' : ''}" data-setkb="${kb}">&lt;${kb}K</button>`).join('')}
               </div>
             </div>
 
@@ -119,10 +131,10 @@
           <div class="card">
             <div class="flex just-b items-c mb-4">
               <span class="t-xs fw-7"><i class="fa-solid fa-database c-brand"></i> IndexedDB</span>
-              <span class="t-xs fw-7 num" id="set-stor-txt">...</span>
+              <span class="t-xs fw-7 num" id="set-stor-txt"><span class="sk sk-pill" style="display:inline-block;width:44px;height:12px;vertical-align:middle;"></span></span>
             </div>
             <div class="progress-track"><div class="progress-fill" id="set-stor-bar" style="width:0%"></div></div>
-            <div class="t-2xs c-3 mt-4" id="set-stor-detail"></div>
+            <div class="t-2xs c-3 mt-4" id="set-stor-detail"><span class="sk sk-line-xs" style="display:block;width:54%;margin-top:4px;"></span></div>
 
             <div class="grid-3 mt-8">
               <button class="btn btn-soft btn-xs" id="exp-json"><i class="fa-solid fa-file-code"></i> JSON</button>
@@ -143,65 +155,77 @@
 
   function openCategoryManager() {
     let catTab = 'expense';
-    const renderBody = () => {
+    const renderListOnly = () => {
       const list = FM.state.categories.filter((c) => c.type === catTab);
       const curYM = FM.util.todayISO().slice(0, 7);
-      return `
-        <div class="flex items-c just-b g-8 mb-8">
-          <div class="tx-seg-ctrl f1" style="grid-template-columns:1fr 1fr;">
-            <button type="button" class="tx-seg-btn ${catTab === 'expense' ? 'active' : ''}" data-cmtab="expense">Chi tiêu</button>
-            <button type="button" class="tx-seg-btn ${catTab === 'income' ? 'active' : ''}" data-cmtab="income">Thu nhập</button>
+      return list.map((c) => {
+        const cnt = FM.state.transactions.filter((t) => Number(t.categoryId) === c.id).length;
+        const monthAmt = FM.state.transactions
+          .filter((t) => Number(t.categoryId) === c.id && t.date && t.date.startsWith(curYM))
+          .reduce((a, b) => a + b.amount, 0);
+        const contentHtml = `
+          <div class="ico-box ico-box-sm" style="background:${c.color}">${FM.util.renderIcon(c.emoji, c.iconColor)}</div>
+          <div class="f1" style="min-width:0">
+            <div class="flex items-c g-4">
+              <span class="t-xs fw-7 ellipsis">${c.name}</span>
+              ${c.isWork ? '<span class="badge badge-info">Làm</span>' : ''}
+            </div>
+            <div class="t-2xs c-3">${cnt} GD · ${FM.util.fmtShort(monthAmt, true)}</div>
           </div>
-          <button type="button" class="btn btn-primary btn-xs" id="cm-new-btn"><i class="fa-solid fa-plus"></i> Thêm</button>
-        </div>
-        <div id="cm-list-wrap">
-          ${list.map((c) => {
-            const cnt = FM.state.transactions.filter((t) => Number(t.categoryId) === c.id).length;
-            const monthAmt = FM.state.transactions
-              .filter((t) => Number(t.categoryId) === c.id && t.date && t.date.startsWith(curYM))
-              .reduce((a, b) => a + b.amount, 0);
-            const contentHtml = `
-              <div class="ico-box ico-box-sm" style="background:${c.color}">${FM.util.renderIcon(c.emoji, c.iconColor)}</div>
-              <div class="f1" style="min-width:0">
-                <div class="flex items-c g-4">
-                  <span class="t-xs fw-7 ellipsis">${c.name}</span>
-                  ${c.isWork ? '<span class="badge badge-info">Làm</span>' : ''}
-                </div>
-                <div class="t-2xs c-3">${cnt} GD · ${FM.util.fmtShort(monthAmt, true)}</div>
-              </div>
-              <i class="fa-solid fa-chevron-right t-2xs c-3"></i>
-            `;
-            return FM.swipeRow.render({ id: c.id, type: 'cat', contentHtml, leftLabel: 'Sửa danh mục' });
-          }).join('')}
-        </div>
-      `;
+          <i class="fa-solid fa-chevron-right t-2xs c-3"></i>
+        `;
+        return FM.swipeRow.render({ id: c.id, type: 'cat', contentHtml, leftLabel: 'Sửa danh mục' });
+      }).join('');
     };
+    const renderBody = () => `
+      <div class="flex items-c just-b g-8 mb-8">
+        <div class="tx-seg-ctrl f1" data-segkey="cm-tab" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+          <button type="button" class="tx-seg-btn ${catTab === 'expense' ? 'active' : ''}" data-cmtab="expense">Chi tiêu</button>
+          <button type="button" class="tx-seg-btn ${catTab === 'income' ? 'active' : ''}" data-cmtab="income">Thu nhập</button>
+        </div>
+        <button type="button" class="btn btn-primary btn-xs" id="cm-new-btn"><i class="fa-solid fa-plus"></i> Thêm</button>
+      </div>
+      <div id="cm-list-wrap">${renderListOnly()}</div>
+    `;
     FM.sheet.open({
       title: 'Danh mục',
       mode: 'full',
       html: renderBody(),
       onMount: (body) => {
-        const bind = () => {
-          body.querySelectorAll('[data-cmtab]').forEach((b) => {
-            b.addEventListener('click', () => { FM.sound.tap(); catTab = b.dataset.cmtab; body.innerHTML = renderBody(); bind(); });
-          });
-          body.querySelector('#cm-new-btn')?.addEventListener('click', () => {
-            FM.sound.tap(); FM.sheet.close(); FM.pages.transactions.openCategoryDetail(null, { defaultType: catTab });
-          });
+        const bindList = () => {
           FM.swipeRow.bindAll(body.querySelector('#cm-list-wrap'), {
             onTap: (id) => { FM.sound.tap(); FM.sheet.close(); FM.pages.transactions.openCategoryDetail(id); },
             onEdit: (id) => { FM.sheet.close(); FM.pages.transactions.openCategoryDetail(id); },
             onEditCategory: (id) => { FM.sheet.close(); FM.pages.transactions.openCategoryDetail(id); },
             onDelete: async (id) => {
-              if (FM.state.categories.length <= 2) { body.innerHTML = renderBody(); bind(); return; }
+              if (FM.state.categories.length <= 2) { body.querySelector('#cm-list-wrap').innerHTML = renderListOnly(); bindList(); return; }
               await FM.db.remove('categories', id);
               await FM.store.reloadAll();
               FM.micro.toast('Đã xóa');
-              body.innerHTML = renderBody(); bind();
+              body.querySelector('#cm-list-wrap').innerHTML = renderListOnly();
+              bindList();
             }
           });
         };
-        bind();
+        FM.micro?.bindLiquidSegs?.(body);
+        body.querySelectorAll('[data-cmtab]').forEach((b) => {
+          b.addEventListener('click', () => {
+            FM.sound.tap();
+            catTab = b.dataset.cmtab;
+            body.querySelectorAll('[data-cmtab]').forEach((x) => x.classList.toggle('active', x === b));
+            const wrap = body.querySelector('#cm-list-wrap');
+            if (FM.skeleton?.swap && wrap) {
+              FM.skeleton.swap(wrap, FM.skeleton.rows(4, 'cat'), (el) => { el.innerHTML = renderListOnly(); bindList(); }, { delay: 160 });
+            } else if (wrap) {
+              wrap.innerHTML = renderListOnly();
+              bindList();
+            }
+          });
+        });
+        body.querySelector('#cm-new-btn')?.addEventListener('click', () => {
+          FM.sound.tap(); FM.sheet.close(); FM.pages.transactions.openCategoryDetail(null, { defaultType: catTab });
+        });
+        bindList();
       }
     });
   }
@@ -219,18 +243,17 @@
           <select class="input" id="rc-wal">${FM.state.wallets.map((w) => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
         </div>
       </div>
-      <div class="flex col g-6">
+      <div id="rc-list-wrap">
         ${FM.state.recurring.length ? FM.state.recurring.map((r) => {
           const c = FM.util.getCategory(r.categoryId);
-          return `
-            <div class="card flex items-c just-b" style="padding:7px 10px;">
-              <div class="flex items-c g-8">
-                <div class="ico-box ico-box-sm" style="background:${c.color}">${FM.util.renderIcon(c.emoji, c.iconColor)}</div>
-                <div><div class="t-xs fw-7">${r.note || c.name}</div><div class="t-2xs c-3 num">${FM.util.fmt(r.amount)}/T</div></div>
-              </div>
-              <button class="btn btn-xs btn-danger" data-delrec="${r.id}"><i class="fa-solid fa-xmark"></i></button>
+          const contentHtml = `
+            <div class="ico-box ico-box-sm" style="background:${c.color}">${FM.util.renderIcon(c.emoji, c.iconColor)}</div>
+            <div class="f1" style="min-width:0">
+              <div class="t-xs fw-7 ellipsis">${r.note || c.name}</div>
+              <div class="t-2xs c-3 num">${r.type === 'income' ? '+' : '-'}${FM.util.fmt(r.amount)}/T · ${FM.util.getWallet(r.walletId).name}</div>
             </div>
           `;
+          return FM.swipeRow.render({ id: r.id, type: 'recurring', contentHtml });
         }).join('') : '<div class="empty-box"><div class="t-xs">Trống</div></div>'}
       </div>
     `;
@@ -240,28 +263,48 @@
       html: renderBody(),
       footerHtml: FM.micro.biSliderHTML({ cancelLabel: 'Đóng', confirmLabel: 'Thêm' }),
       onMount: (body, footer) => {
-        const bindDel = () => {
-          body.querySelectorAll('[data-delrec]').forEach((b) => {
-            b.addEventListener('click', async () => {
-              await FM.db.remove('recurring', Number(b.dataset.delrec));
+        let editingRecId = null;
+        const fillForm = (id, isEdit) => {
+          const r = FM.state.recurring.find((x) => Number(x.id) === Number(id));
+          if (!r) return;
+          editingRecId = isEdit ? r.id : null;
+          body.querySelector('#rc-note').value = r.note || '';
+          body.querySelector('#rc-amt').value = r.amount || '';
+          body.querySelector('#rc-type').value = r.type || 'expense';
+          body.querySelector('#rc-cat').value = String(r.categoryId);
+          body.querySelector('#rc-wal').value = String(r.walletId);
+          FM.micro.toast(isEdit ? 'Đang sửa định kỳ · kéo sang phải để lưu' : 'Đã điền lên form để tạo bản sao');
+        };
+        const bindList = () => {
+          FM.swipeRow.bindAll(body.querySelector('#rc-list-wrap'), {
+            onTap: (id) => fillForm(id, false),
+            onEdit: (id) => fillForm(id, true),
+            onDelete: async (id) => {
+              await FM.db.remove('recurring', Number(id));
               await FM.store.reloadAll();
-              FM.sound.del(); body.innerHTML = renderBody(); bindDel();
-            });
+              FM.micro.toast('Đã xóa khoản định kỳ');
+              body.innerHTML = renderBody();
+              bindList();
+            }
           });
         };
-        bindDel();
+        bindList();
         FM.micro.bindBiSlider(footer?.querySelector('[data-bislider]'), {
           onConfirm: async () => {
             const note = body.querySelector('#rc-note').value.trim();
             const amount = Number(body.querySelector('#rc-amt').value);
             if (!amount || amount <= 0) { FM.sound.error(); return false; }
-            await FM.db.add('recurring', {
+            const existing = editingRecId ? FM.state.recurring.find((x) => Number(x.id) === Number(editingRecId)) : null;
+            const rec = {
               note, amount, type: body.querySelector('#rc-type').value,
               categoryId: Number(body.querySelector('#rc-cat').value),
               walletId: Number(body.querySelector('#rc-wal').value),
-              frequency: 'monthly', isWork: false, lastApplied: FM.util.todayISO().slice(0, 7),
-              createdAt: new Date().toISOString()
-            });
+              frequency: 'monthly', isWork: existing ? !!existing.isWork : false,
+              lastApplied: existing?.lastApplied || FM.util.todayISO().slice(0, 7),
+              createdAt: existing?.createdAt || new Date().toISOString()
+            };
+            if (editingRecId) { rec.id = Number(editingRecId); await FM.db.put('recurring', rec); }
+            else await FM.db.add('recurring', rec);
             await FM.store.reloadAll();
             FM.sound.success(); FM.sheet.close(); FM.router.refresh();
           },
@@ -275,8 +318,8 @@
     document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => FM.router.go(b.dataset.go)));
     document.querySelectorAll('[data-setkb]').forEach((b) => {
       b.addEventListener('click', async () => {
-        FM.sound.tap(); FM.state.settings.compressKB = Number(b.dataset.setkb);
-        await FM.db.setSetting('compressKB', FM.state.settings.compressKB);
+        FM.sound.tap();
+        await FM.store.setSetting('compressKB', Number(b.dataset.setkb));
         FM.router.refresh();
       });
     });
@@ -288,7 +331,7 @@
       const res = await FM.image.compressFile(f, FM.state.settings.compressKB || 100);
       if (FM.state.settings.avatarImageId) await FM.db.remove('images', FM.state.settings.avatarImageId);
       const imgId = await FM.image.saveImage(res, 'avatar');
-      await FM.db.setSetting('avatarImageId', imgId);
+      await FM.store.setSetting('avatarImageId', imgId);
       await FM.store.reloadAll();
       FM.sound.success();
       FM.micro.toast(`Ảnh ${res.origKB}KB → ${res.compKB}KB`);
@@ -307,7 +350,7 @@
             onConfirm: async () => {
               const val = body.querySelector('#sn-inp').value.trim();
               if (!val) return false;
-              await FM.db.setSetting('username', val);
+              await FM.store.setSetting('username', val);
               await FM.store.reloadAll();
               FM.sound.success(); FM.sheet.close(); FM.router.refresh();
             },
@@ -320,35 +363,41 @@
     document.getElementById('set-cats-btn')?.addEventListener('click', () => { FM.sound.tap(); openCategoryManager(); });
     document.getElementById('set-rec-btn')?.addEventListener('click', () => { FM.sound.tap(); openRecurringManager(); });
 
+    document.querySelectorAll('[data-settheme]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        FM.sound.tap();
+        await FM.store.setSetting('theme', b.dataset.settheme);
+        FM.router.refresh();
+      });
+    });
+
     document.querySelectorAll('[data-setdark]').forEach((b) => {
       b.addEventListener('click', async () => {
         FM.sound.tap();
-        FM.state.settings.darkMode = b.dataset.setdark === '1';
-        await FM.db.setSetting('darkMode', FM.state.settings.darkMode);
-        FM.store.applyVisualSettings();
+        await FM.store.setSetting('darkMode', b.dataset.setdark === '1');
         FM.router.refresh();
       });
     });
 
     document.getElementById('set-dark-btn')?.addEventListener('click', async () => {
-      FM.sound.tap(); FM.state.settings.darkMode = !FM.state.settings.darkMode;
-      await FM.db.setSetting('darkMode', FM.state.settings.darkMode);
-      FM.store.applyVisualSettings(); FM.router.refresh();
+      FM.sound.tap();
+      await FM.store.setSetting('darkMode', !FM.state.settings.darkMode);
+      FM.router.refresh();
     });
 
     document.getElementById('set-sound-btn')?.addEventListener('click', async () => {
-      FM.state.settings.soundEnabled = !FM.state.settings.soundEnabled;
-      FM.sound.setEnabled(FM.state.settings.soundEnabled);
-      if (FM.state.settings.soundEnabled) FM.sound.success();
-      await FM.db.setSetting('soundEnabled', FM.state.settings.soundEnabled);
+      const next = !FM.state.settings.soundEnabled;
+      FM.sound.setEnabled(next);
+      if (next) FM.sound.success();
+      await FM.store.setSetting('soundEnabled', next);
       FM.router.refresh();
     });
 
     document.getElementById('set-haptic-btn')?.addEventListener('click', async () => {
-      FM.state.settings.hapticEnabled = FM.state.settings.hapticEnabled === false;
-      FM.sound.setHaptic?.(FM.state.settings.hapticEnabled);
+      const next = FM.state.settings.hapticEnabled === false;
+      FM.sound.setHaptic?.(next);
       FM.sound.tap();
-      await FM.db.setSetting('hapticEnabled', FM.state.settings.hapticEnabled);
+      await FM.store.setSetting('hapticEnabled', next);
       FM.router.refresh();
     });
 
@@ -362,7 +411,7 @@
           onMount: (body) => {
             body.querySelector('#pin-chg').addEventListener('click', () => { FM.sheet.close(); FM.lock.startSetup(); });
             body.querySelector('#pin-off').addEventListener('click', async () => {
-              await FM.db.setSetting('pin', null); FM.state.settings.pin = null;
+              await FM.store.setSetting('pin', null);
               FM.sound.del(); FM.sheet.close(); FM.router.refresh();
             });
           }
@@ -397,12 +446,18 @@
       if (!confirm('Nạp dữ liệu mẫu?')) return;
       await FM.db.seedDemoData();
       await FM.store.reloadAll();
-      FM.sound.success(); FM.micro.confetti(); FM.router.refresh();
+      FM.sound.success(); FM.micro.confetti(); FM.router.refresh({ skeleton: true });
     });
 
     document.getElementById('wipe-all-btn')?.addEventListener('click', async () => {
       if (prompt('Nhập "XOA" để xác nhận:') !== 'XOA') return;
       await FM.db.clearAllData();
+      try {
+        localStorage.removeItem('fm_theme');
+        localStorage.removeItem('fm_dark');
+        localStorage.removeItem('fm_settings_v2');
+        localStorage.removeItem('fm_prefs_v1');
+      } catch (_) {}
       await FM.db.seedBaseOnly();
       await FM.db.setSetting('seeded', true);
       await FM.store.reloadAll();

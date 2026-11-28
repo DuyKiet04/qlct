@@ -43,14 +43,28 @@
           }
         });
       };
-      req.onsuccess = (e) => { _db = e.target.result; resolve(_db); };
+      req.onsuccess = (e) => {
+        _db = e.target.result;
+        _db.onclose = () => { _db = null; };
+        _db.onversionchange = () => {
+          try { _db.close(); } catch (_) {}
+          _db = null;
+        };
+        resolve(_db);
+      };
       req.onerror = () => reject(req.error);
     });
   }
 
   async function txStore(storeName, mode = 'readonly') {
-    const db = await open();
-    return db.transaction(storeName, mode).objectStore(storeName);
+    let db = await open();
+    try {
+      return db.transaction(storeName, mode).objectStore(storeName);
+    } catch (_) {
+      _db = null;
+      db = await open();
+      return db.transaction(storeName, mode).objectStore(storeName);
+    }
   }
 
   async function getAll(storeName) {
@@ -117,7 +131,7 @@
   }
 
   async function setSetting(key, value) {
-    await put('settings', { key, value });
+    await put('settings', { key, value: value === undefined ? null : value });
   }
 
   async function estimateUsage() {

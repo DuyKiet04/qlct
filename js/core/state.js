@@ -5,6 +5,61 @@
   const DAYS_VI = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
   const DAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const geoCache = {};
+  const LS_SETTINGS = 'fm_settings_v2';
+  const LS_PREFS = 'fm_prefs_v1';
+
+  const THEMES = {
+    ios26:   { id: 'ios26',   name: 'Apple iOS 26',     sub: 'Liquid Glass',    accent: '#FF6B00', lightBg: '#F2F2F7', darkBg: '#000000' },
+    google:  { id: 'google',  name: 'Google Material 3', sub: 'Material You',    accent: '#1A73E8', lightBg: '#F3F6FC', darkBg: '#0E1117' },
+    revolut: { id: 'revolut', name: 'Revolut Ultra',    sub: 'Metal Fintech',   accent: '#0075EB', lightBg: '#F4F5F8', darkBg: '#080A0F' },
+    stripe:  { id: 'stripe',  name: 'Stripe Atlas',     sub: 'Midnight Indigo', accent: '#635BFF', lightBg: '#F6F9FC', darkBg: '#071324' },
+    spotify: { id: 'spotify', name: 'Spotify Pulse',    sub: 'Carbon Mint',     accent: '#1DB954', lightBg: '#F2F8F4', darkBg: '#121212' },
+    samsung: { id: 'samsung', name: 'Samsung One UI',   sub: 'AMOLED Horizon',  accent: '#0381FE', lightBg: '#F1F2F6', darkBg: '#010101' }
+  };
+
+  function readLocalJson(key, fallback = {}) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return { ...fallback };
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? { ...fallback, ...parsed } : { ...fallback };
+    } catch (_) {
+      return { ...fallback };
+    }
+  }
+
+  function writeLocalJson(key, obj) {
+    try { localStorage.setItem(key, JSON.stringify(obj)); } catch (_) {}
+  }
+
+  const DEFAULT_PREFS = {
+    lastPage: 'dashboard',
+    calWorkOnly: false,
+    calYear: new Date().getFullYear(),
+    calMonth: new Date().getMonth(),
+    calSelectedDate: null,
+    statsPeriod: 'month',
+    statsChartTab: 'line',
+    txView: 'timeline',
+    txType: 'all',
+    txMonth: '',
+    txWalletId: 'all',
+    budgetScope: 'all',
+    debtsTab: 'all',
+    journalTab: 'all',
+    journalMood: 'all',
+    mapTimeRange: 'all',
+    mapWorkOnly: false,
+    mapBoundsOnly: false,
+    mapType: 'street',
+    mapPinMode: 'cluster',
+    mapDockTab: 'stats',
+    mapZoneGroup: 'area',
+    mapDockState: 1
+  };
+
+  const initPrefs = readLocalJson(LS_PREFS, DEFAULT_PREFS);
+  const initLsSettings = readLocalJson(LS_SETTINGS, {});
 
   const state = {
     transactions: [],
@@ -17,22 +72,23 @@
     recurring: [],
     imagesMap: {},
     settings: {
-      username: 'Bạn',
-      avatarImageId: null,
+      username: initLsSettings.username || 'Bạn',
+      avatarImageId: initLsSettings.avatarImageId || null,
       avatarData: null,
-      theme: 'default',
-      darkMode: false,
-      soundEnabled: true,
-      hapticEnabled: true,
-      hideBalance: false,
-      compressKB: 100,
-      pin: null,
-      activeWalletId: 'all'
+      theme: THEMES[initLsSettings.theme] ? initLsSettings.theme : (THEMES[localStorage.getItem('fm_theme')] ? localStorage.getItem('fm_theme') : 'ios26'),
+      darkMode: initLsSettings.darkMode !== undefined ? !!initLsSettings.darkMode : (localStorage.getItem('fm_dark') === '1'),
+      soundEnabled: initLsSettings.soundEnabled !== undefined ? !!initLsSettings.soundEnabled : true,
+      hapticEnabled: initLsSettings.hapticEnabled !== undefined ? !!initLsSettings.hapticEnabled : true,
+      hideBalance: !!initLsSettings.hideBalance,
+      compressKB: initLsSettings.compressKB || 100,
+      pin: initLsSettings.pin || null,
+      activeWalletId: initLsSettings.activeWalletId !== undefined ? initLsSettings.activeWalletId : 'all'
     },
+    prefs: initPrefs,
     currentPage: 'dashboard',
-    calYear: new Date().getFullYear(),
-    calMonth: new Date().getMonth(),
-    calSelectedDate: null
+    calYear: Number.isFinite(Number(initPrefs.calYear)) ? Number(initPrefs.calYear) : new Date().getFullYear(),
+    calMonth: Number.isFinite(Number(initPrefs.calMonth)) ? Number(initPrefs.calMonth) : new Date().getMonth(),
+    calSelectedDate: initPrefs.calSelectedDate || null
   };
 
   function todayISO() {
@@ -209,19 +265,40 @@
 
     const sMap = {};
     settingsRows.forEach((r) => { sMap[r.key] = r.value; });
+    const lsMap = readLocalJson(LS_SETTINGS, {});
+    const pickSetting = (k, def) => (sMap[k] !== undefined ? sMap[k] : (lsMap[k] !== undefined ? lsMap[k] : def));
+
+    const rawTheme = pickSetting('theme', localStorage.getItem('fm_theme') || 'ios26');
+    const resolvedTheme = THEMES[rawTheme] ? rawTheme : 'ios26';
+    const rawDark = sMap.darkMode !== undefined ? sMap.darkMode
+                  : (lsMap.darkMode !== undefined ? lsMap.darkMode : (localStorage.getItem('fm_dark') === '1'));
+    let activeWid = pickSetting('activeWalletId', 'all');
+    if (activeWid !== 'all' && !wallets.some((w) => Number(w.id) === Number(activeWid))) {
+      activeWid = 'all';
+    }
+
+    const avatarImgId = pickSetting('avatarImageId', null);
     state.settings = {
-      username: sMap.username || 'Minh Khôi',
-      avatarImageId: sMap.avatarImageId || null,
-      avatarData: sMap.avatarImageId ? state.imagesMap[sMap.avatarImageId] : (sMap.avatarData || null),
-      theme: 'ios26',
-      darkMode: sMap.darkMode !== undefined ? sMap.darkMode : (localStorage.getItem('fm_dark') === '1'),
-      soundEnabled: sMap.soundEnabled !== undefined ? sMap.soundEnabled : true,
-      hapticEnabled: sMap.hapticEnabled !== undefined ? sMap.hapticEnabled : true,
-      hideBalance: !!sMap.hideBalance,
-      compressKB: sMap.compressKB || 100,
-      pin: sMap.pin || null,
-      activeWalletId: sMap.activeWalletId || 'all'
+      username: pickSetting('username', 'Minh Khôi'),
+      avatarImageId: avatarImgId,
+      avatarData: avatarImgId ? state.imagesMap[avatarImgId] : pickSetting('avatarData', null),
+      theme: resolvedTheme,
+      darkMode: !!rawDark,
+      soundEnabled: !!pickSetting('soundEnabled', true),
+      hapticEnabled: pickSetting('hapticEnabled', true) !== false,
+      hideBalance: !!pickSetting('hideBalance', false),
+      compressKB: Number(pickSetting('compressKB', 100)) || 100,
+      pin: pickSetting('pin', null),
+      activeWalletId: activeWid
     };
+
+    const lsPrefs = readLocalJson(LS_PREFS, DEFAULT_PREFS);
+    const dbPrefs = sMap.uiPrefs && typeof sMap.uiPrefs === 'object' ? sMap.uiPrefs : {};
+    state.prefs = { ...DEFAULT_PREFS, ...lsPrefs, ...dbPrefs };
+    if (Number.isFinite(Number(state.prefs.calYear))) state.calYear = Number(state.prefs.calYear);
+    if (Number.isFinite(Number(state.prefs.calMonth))) state.calMonth = Number(state.prefs.calMonth);
+    state.calSelectedDate = state.prefs.calSelectedDate || state.calSelectedDate || null;
+    writeLocalJson(LS_PREFS, state.prefs);
 
     FM.sound.setEnabled(state.settings.soundEnabled);
     FM.sound.setHaptic?.(state.settings.hapticEnabled);
@@ -229,16 +306,39 @@
   }
 
   function applyVisualSettings() {
-    document.documentElement.setAttribute('data-theme', 'ios26');
+    const t = THEMES[state.settings.theme] ? state.settings.theme : 'ios26';
+    state.settings.theme = t;
+    const tMeta = THEMES[t];
+    document.documentElement.setAttribute('data-theme', t);
     document.documentElement.setAttribute('data-dark', state.settings.darkMode ? '1' : '0');
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', state.settings.darkMode ? '#000000' : '#F2F2F7');
-    localStorage.setItem('fm_theme', 'ios26');
-    localStorage.setItem('fm_dark', state.settings.darkMode ? '1' : '0');
+    if (meta) meta.setAttribute('content', state.settings.darkMode ? tMeta.darkBg : tMeta.lightBg);
+    try {
+      localStorage.setItem('fm_theme', t);
+      localStorage.setItem('fm_dark', state.settings.darkMode ? '1' : '0');
+      const { avatarData, ...persistable } = state.settings;
+      writeLocalJson(LS_SETTINGS, persistable);
+    } catch (_) {}
+  }
+
+  async function setSetting(key, value) {
+    state.settings[key] = value;
+    try {
+      const { avatarData, ...persistable } = state.settings;
+      writeLocalJson(LS_SETTINGS, persistable);
+    } catch (_) {}
+    if (key === 'theme' || key === 'darkMode') applyVisualSettings();
+    await FM.db.setSetting(key, value);
+  }
+
+  function savePrefs(patch = {}) {
+    state.prefs = { ...state.prefs, ...patch };
+    writeLocalJson(LS_PREFS, state.prefs);
+    FM.db?.setSetting?.('uiPrefs', state.prefs).catch(() => {});
   }
 
   async function applyWalletDelta(walletId, delta) {
-    const w = state.wallets.find((x) => x.id === Number(walletId));
+    const w = state.wallets.find((x) => Number(x.id) === Number(walletId));
     if (!w) return;
     w.balance = (Number(w.balance) || 0) + delta;
     await FM.db.put('wallets', w);
@@ -371,13 +471,14 @@
     return list.filter((t) => Number(t.walletId) === Number(wid) || Number(t.toWalletId) === Number(wid));
   }
 
+  FM.THEMES = THEMES;
   FM.state = state;
   FM.util = {
     todayISO, nowTime, fmt, fmtShort, fmtDateShort, fmtFullViDate, fmtShowcaseDate,
     reverseGeocode, greetingByHour, renderIcon, getCategory, getWallet
   };
   FM.store = {
-    reloadAll, applyVisualSettings, saveTransaction, deleteTransaction,
+    reloadAll, applyVisualSettings, setSetting, savePrefs, saveTransaction, deleteTransaction,
     applyDueRecurring, computeBudgetSpent, getAlerts, totalAssets, filteredTransactionsByWallet
   };
 })(window.FM = window.FM || {});

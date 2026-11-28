@@ -158,6 +158,7 @@
     if (typeof onMount === 'function') {
       onMount(bodyEl, footerEl, entry);
     }
+    FM.micro?.bindLiquidSegs?.(bodyEl);
     return entry;
   }
 

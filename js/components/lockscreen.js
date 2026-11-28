@@ -83,8 +83,7 @@
       FM.sound.tap();
       if (mode === 'unlock') {
         if (confirm('Xóa mã PIN để mở khóa khẩn cấp?')) {
-          await FM.db.setSetting('pin', null);
-          FM.state.settings.pin = null;
+          await FM.store.setSetting('pin', null);
           root.innerHTML = '';
           onDone?.();
         }
@@ -98,8 +97,7 @@
     renderLock('set1', (firstPin) => {
       renderLock('set2', async (secondPin) => {
         if (firstPin === secondPin) {
-          await FM.db.setSetting('pin', secondPin);
-          FM.state.settings.pin = secondPin;
+          await FM.store.setSetting('pin', secondPin);
           document.getElementById('pin-root').innerHTML = '';
           FM.sound.success();
           FM.micro.toast('Đã bật PIN 4 số');

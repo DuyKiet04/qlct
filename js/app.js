@@ -18,17 +18,39 @@
       FM.nav.mountShell();
 
       const launchApp = () => {
-        FM.router.go('dashboard', { silent: true });
+        const savedPage = FM.state.prefs?.lastPage;
+        const startPage = savedPage && FM.router.PAGES[savedPage] ? savedPage : 'dashboard';
+        FM.router.go(startPage, { silent: true, skipSave: true });
         FM.nav.updateHeader();
       };
 
-      if (FM.state.settings.pin) {
-        FM.lock.renderLock('unlock', launchApp);
+      const mountInitialUI = () => {
+        if (FM.state.settings.pin) {
+          FM.lock.renderLock('unlock', launchApp);
+        } else {
+          launchApp();
+        }
+      };
+
+      if (FM.splash && typeof FM.splash.finish === 'function') {
+        await FM.splash.finish({ minMs: FM.splash.DURATION_MS, onBeforeHide: mountInitialUI });
       } else {
-        launchApp();
+        mountInitialUI();
       }
 
       setInterval(() => FM.nav.updateHeader(), 30000);
+
+      // Keep iPhone Safari viewport pinned cleanly (prevent bottom gap drift after inputs/keyboard)
+      const resetSafariScroll = () => {
+        try {
+          if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
+        } catch (_) {}
+      };
+      window.addEventListener('blur', () => setTimeout(resetSafariScroll, 60), true);
+      window.visualViewport?.addEventListener('resize', resetSafariScroll);
+      window.addEventListener('pagehide', () => FM.store?.savePrefs?.({}));
 
       // Register Service Worker for Offline-first PWA when served over HTTP/HTTPS
       if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
@@ -36,6 +58,7 @@
       }
     } catch (err) {
       console.error('FinMaster boot error:', err);
+      FM.splash?.dismissNow?.();
       const main = document.getElementById('main-content');
       if (main) {
         main.innerHTML = `<div class="card empty-box"><div class="empty-ico">⚠️</div><div class="fw-7">Lỗi khởi tạo dữ liệu</div><div class="t-xs c-3 mt-4">${err.message}</div></div>`;

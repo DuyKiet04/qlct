@@ -11,6 +11,27 @@
     minAmount: '',
     maxAmount: ''
   };
+  let prefsHydrated = false;
+
+  function hydrateFilter() {
+    if (prefsHydrated) return;
+    const p = FM.state.prefs;
+    if (!p) return;
+    prefsHydrated = true;
+    filter.view = p.txView || 'timeline';
+    filter.type = p.txType || 'all';
+    filter.month = p.txMonth || '';
+    filter.walletId = p.txWalletId || 'all';
+  }
+
+  function persistFilter() {
+    FM.store?.savePrefs?.({
+      txView: filter.view,
+      txType: filter.type,
+      txMonth: filter.month,
+      txWalletId: filter.walletId
+    });
+  }
 
   const CAT_PALETTES = [
     { bg: '#FFE4E6', fg: '#E11D48', name: 'Đỏ' },
@@ -92,32 +113,101 @@
     return FM.util.fmtDateShort(iso);
   }
 
-  function render() {
-    const list = getFiltered();
+  function computeCashflowSummary(list) {
     const totalIn = list.filter((t) => t.type === 'income').reduce((a, b) => a + b.amount, 0);
     const totalOut = list.filter((t) => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
     const net = totalIn - totalOut;
     const sumAbs = totalIn + totalOut;
     const incPct = sumAbs > 0 ? Math.round((totalIn / sumAbs) * 100) : 50;
     const expPct = sumAbs > 0 ? 100 - incPct : 50;
+    return { totalIn, totalOut, net, incPct, expPct };
+  }
 
-    const grouped = {};
-    list.forEach((t) => {
-      const d = t.date || FM.util.todayISO();
-      if (!grouped[d]) grouped[d] = [];
-      grouped[d].push(t);
-    });
-    const dates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+  function renderFeedHTML(list) {
+    if (list.length === 0) {
+      return `
+        <div class="card empty-box">
+          <div class="empty-ico"><i class="fa-solid fa-receipt"></i></div>
+          <div class="t-sm fw-7">Chưa có giao dịch phù hợp</div>
+          <div class="t-2xs c-3 mt-4">Nhấn dấu + trên thanh điều hướng để thêm mới</div>
+        </div>
+      `;
+    }
 
-    const catSummary = {};
-    list.forEach((t) => {
-      if (t.type === 'transfer') return;
-      if (!catSummary[t.categoryId]) catSummary[t.categoryId] = { count: 0, total: 0, type: t.type };
-      catSummary[t.categoryId].count++;
-      catSummary[t.categoryId].total += t.amount;
-    });
-    const sortedCatGroups = Object.entries(catSummary).sort((a, b) => b[1].total - a[1].total);
+    if (filter.view === 'category') {
+      const catSummary = {};
+      list.forEach((t) => {
+        if (t.type === 'transfer') return;
+        if (!catSummary[t.categoryId]) catSummary[t.categoryId] = { count: 0, total: 0, type: t.type };
+        catSummary[t.categoryId].count++;
+        catSummary[t.categoryId].total += t.amount;
+      });
+      const totalOut = list.filter((t) => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+      const sortedCatGroups = Object.entries(catSummary).sort((a, b) => b[1].total - a[1].total);
+      return `
+        <div class="flex col g-6">
+          ${sortedCatGroups.map(([cid, info]) => {
+            const c = FM.util.getCategory(cid);
+            const share = info.type === 'expense' && totalOut > 0 ? Math.round((info.total / totalOut) * 100) : 0;
+            return `
+              <button type="button" class="tx-cat-group-card" data-opencat="${c.id}">
+                <div class="ico-box" style="background:${c.color}">${FM.util.renderIcon(c.emoji, c.iconColor)}</div>
+                <div class="f1" style="text-align:left;min-width:0">
+                  <div class="flex items-c g-6">
+                    <span class="t-sm fw-7 ellipsis">${c.name}</span>
+                    ${c.isWork ? '<span class="badge badge-info">Đi làm</span>' : ''}
+                  </div>
+                  <div class="t-2xs c-3 mt-2">${info.count} giao dịch ${share ? `· ${share}% tổng chi` : ''}</div>
+                </div>
+                <div class="text-r">
+                  <div class="t-sm fw-8 num ${info.type === 'income' ? 'c-inc' : 'c-exp'}">${info.type === 'income' ? '+' : '-'}${FM.util.fmt(info.total, true)}</div>
+                  <div class="t-2xs c-3">Chi tiết ›</div>
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
 
+    if (filter.view === 'timeline') {
+      const grouped = {};
+      list.forEach((t) => {
+        const d = t.date || FM.util.todayISO();
+        if (!grouped[d]) grouped[d] = [];
+        grouped[d].push(t);
+      });
+      const dates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+      return `
+        <div class="timeline-rail flex col g-8">
+          ${dates.map((d) => {
+            const items = grouped[d];
+            const dOut = items.filter((t) => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+            const dIn = items.filter((t) => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+            return `
+              <div>
+                <div class="tx-day-bar">
+                  <span class="tx-day-pill"><i class="fa-regular fa-calendar"></i> ${formatDayTitle(d)}</span>
+                  <span class="num">
+                    ${dIn ? `<span class="c-inc">+${FM.util.fmtShort(dIn, true)}</span> ` : ''}
+                    ${dOut ? `<span class="c-exp">-${FM.util.fmtShort(dOut, true)}</span>` : ''}
+                  </span>
+                </div>
+                <div>${items.map(renderRow).join('')}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    return `<div>${list.map(renderRow).join('')}</div>`;
+  }
+
+  function render() {
+    hydrateFilter();
+    const list = getFiltered();
+    const { totalIn, totalOut, net, incPct, expPct } = computeCashflowSummary(list);
     const activeFilters = [filter.month, filter.walletId !== 'all', filter.minAmount, filter.maxAmount].filter(Boolean).length;
     const curYM = FM.util.todayISO().slice(0, 7);
 
@@ -129,15 +219,18 @@
             <div class="search-bar f1" style="background:var(--surf-2);border-color:transparent;">
               <i class="fa-solid fa-magnifying-glass"></i>
               <input type="search" id="tx-search-inp" placeholder="Tìm..." value="${filter.search}">
-              ${filter.search ? `<button type="button" id="tx-search-clr" class="t-xs c-3"><i class="fa-solid fa-circle-xmark"></i></button>` : ''}
+              <button type="button" id="tx-search-clr" class="t-xs c-3 ${filter.search ? '' : 'hidden'}"><i class="fa-solid fa-circle-xmark"></i></button>
             </div>
+            <button class="pill ${filter.month === curYM ? 'active' : ''}" id="tx-curmonth-chip">
+              <i class="fa-regular fa-calendar"></i> T.${Number(curYM.slice(5))}
+            </button>
             <button class="pill ${activeFilters ? 'active' : ''}" id="tx-filter-btn">
               <i class="fa-solid fa-sliders"></i>${activeFilters ? ` ${activeFilters}` : ''}
             </button>
           </div>
 
-          <!-- 3-Mode Segmented Control -->
-          <div class="tx-seg-ctrl">
+          <!-- 3-Mode Liquid Glass Segmented Control -->
+          <div class="tx-seg-ctrl" data-segkey="tx-view">
             <button type="button" class="tx-seg-btn ${filter.view === 'timeline' ? 'active' : ''}" data-txview="timeline">
               <i class="fa-solid fa-timeline"></i> Timeline
             </button>
@@ -153,143 +246,42 @@
           <div class="grid-3 items-c">
             <div>
               <div class="t-2xs c-3"><span style="color:var(--inc)">●</span> Thu</div>
-              <div class="t-sm fw-8 num c-inc">+${FM.util.fmtShort(totalIn, true)}</div>
+              <div class="t-sm fw-8 num c-inc" id="tx-stat-in">+${FM.util.fmtShort(totalIn, true)}</div>
             </div>
             <div class="text-c">
               <div class="t-2xs c-3"><span style="color:var(--exp)">●</span> Chi</div>
-              <div class="t-sm fw-8 num c-exp">-${FM.util.fmtShort(totalOut, true)}</div>
+              <div class="t-sm fw-8 num c-exp" id="tx-stat-out">-${FM.util.fmtShort(totalOut, true)}</div>
             </div>
             <div class="text-r">
-              <div class="t-2xs c-3">Ròng (${list.length} GD)</div>
-              <div class="t-sm fw-8 num ${net >= 0 ? 'c-inc' : 'c-exp'}">${net >= 0 ? '+' : ''}${FM.util.fmtShort(net, true)}</div>
+              <div class="t-2xs c-3" id="tx-stat-net-lbl">Ròng (${list.length} GD)</div>
+              <div class="t-sm fw-8 num ${net >= 0 ? 'c-inc' : 'c-exp'}" id="tx-stat-net">${net >= 0 ? '+' : ''}${FM.util.fmtShort(net, true)}</div>
             </div>
           </div>
           <div class="tx-ratio-bar">
-            <div style="width:${incPct}%;background:var(--inc);border-radius:4px;"></div>
-            <div style="width:${expPct}%;background:var(--exp);border-radius:4px;"></div>
+            <div id="tx-ratio-in" style="width:${incPct}%;background:var(--inc);border-radius:4px;"></div>
+            <div id="tx-ratio-exp" style="width:${expPct}%;background:var(--exp);border-radius:4px;"></div>
           </div>
         </div>
 
-        <!-- Quick Filter Chips -->
-        <div class="scroll-x g-4">
-          <button class="pill ${filter.month === curYM ? 'active' : ''}" id="tx-curmonth-chip">
-            <i class="fa-regular fa-calendar"></i> Tháng này
-          </button>
+        <!-- Quick Type Liquid Glass Control -->
+        <div class="tx-seg-ctrl tx-seg-sm" data-segkey="tx-type" style="grid-template-columns:repeat(5,minmax(0,1fr));">
           ${[
             ['all', 'Tất cả'],
             ['expense', 'Chi'],
             ['income', 'Thu'],
-            ['work', 'Đi làm'],
-            ['transfer', 'Chuyển ví']
-          ].map(([k, lbl]) => `<button class="pill ${filter.type === k ? 'active' : ''}" data-ftype="${k}">${lbl}</button>`).join('')}
+            ['work', 'Làm'],
+            ['transfer', 'Chuyển']
+          ].map(([k, lbl]) => `<button type="button" class="tx-seg-btn ${filter.type === k ? 'active' : ''}" data-ftype="${k}">${lbl}</button>`).join('')}
         </div>
 
         <!-- Feed Container -->
-        <div id="tx-list-container">
-          ${list.length === 0 ? `
-            <div class="card empty-box">
-              <div class="empty-ico"><i class="fa-solid fa-receipt"></i></div>
-              <div class="t-sm fw-7">Chưa có giao dịch phù hợp</div>
-              <div class="t-2xs c-3 mt-4">Nhấn dấu + trên thanh điều hướng để thêm mới</div>
-            </div>
-          ` : filter.view === 'category' ? `
-            <div class="flex col g-6">
-              ${sortedCatGroups.map(([cid, info]) => {
-                const c = FM.util.getCategory(cid);
-                const share = info.type === 'expense' && totalOut > 0 ? Math.round((info.total / totalOut) * 100) : 0;
-                return `
-                  <button type="button" class="tx-cat-group-card" data-opencat="${c.id}">
-                    <div class="ico-box" style="background:${c.color}">${FM.util.renderIcon(c.emoji, c.iconColor)}</div>
-                    <div class="f1" style="text-align:left;min-width:0">
-                      <div class="flex items-c g-6">
-                        <span class="t-sm fw-7 ellipsis">${c.name}</span>
-                        ${c.isWork ? '<span class="badge badge-info">Đi làm</span>' : ''}
-                      </div>
-                      <div class="t-2xs c-3 mt-2">${info.count} giao dịch ${share ? `· ${share}% tổng chi` : ''}</div>
-                    </div>
-                    <div class="text-r">
-                      <div class="t-sm fw-8 num ${info.type === 'income' ? 'c-inc' : 'c-exp'}">${info.type === 'income' ? '+' : '-'}${FM.util.fmt(info.total, true)}</div>
-                      <div class="t-2xs c-3">Chi tiết ›</div>
-                    </div>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          ` : filter.view === 'timeline' ? `
-            <div class="timeline-rail flex col g-8">
-              ${dates.map((d) => {
-                const items = grouped[d];
-                const dOut = items.filter((t) => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
-                const dIn = items.filter((t) => t.type === 'income').reduce((a, b) => a + b.amount, 0);
-                return `
-                  <div>
-                    <div class="tx-day-bar">
-                      <span class="tx-day-pill"><i class="fa-regular fa-calendar"></i> ${formatDayTitle(d)}</span>
-                      <span class="num">
-                        ${dIn ? `<span class="c-inc">+${FM.util.fmtShort(dIn, true)}</span> ` : ''}
-                        ${dOut ? `<span class="c-exp">-${FM.util.fmtShort(dOut, true)}</span>` : ''}
-                      </span>
-                    </div>
-                    <div>${items.map(renderRow).join('')}</div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          ` : `
-            <div>${list.map(renderRow).join('')}</div>
-          `}
-        </div>
+        <div id="tx-list-container">${renderFeedHTML(list)}</div>
       </div>
     `;
   }
 
-  function mount() {
-    const searchInp = document.getElementById('tx-search-inp');
-    searchInp?.addEventListener('input', (e) => {
-      filter.search = e.target.value;
-      FM.router.refresh();
-      const restored = document.getElementById('tx-search-inp');
-      if (restored) {
-        restored.focus();
-        restored.setSelectionRange(restored.value.length, restored.value.length);
-      }
-    });
-
-    document.getElementById('tx-search-clr')?.addEventListener('click', () => {
-      FM.sound.tap();
-      filter.search = '';
-      FM.router.refresh();
-    });
-
-    document.querySelectorAll('[data-txview]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        FM.sound.tap();
-        filter.view = btn.dataset.txview;
-        FM.router.refresh();
-      });
-    });
-
-    document.getElementById('tx-curmonth-chip')?.addEventListener('click', () => {
-      FM.sound.tap();
-      const curYM = FM.util.todayISO().slice(0, 7);
-      filter.month = filter.month === curYM ? '' : curYM;
-      FM.router.refresh();
-    });
-
-    document.querySelectorAll('[data-ftype]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        FM.sound.tap();
-        filter.type = btn.dataset.ftype;
-        FM.router.refresh();
-      });
-    });
-
-    document.getElementById('tx-filter-btn')?.addEventListener('click', () => {
-      FM.sound.tap();
-      openFilterSheet();
-    });
-
-    document.querySelectorAll('[data-opencat]').forEach((card) => {
+  function bindFeed() {
+    document.querySelectorAll('#tx-list-container [data-opencat]').forEach((card) => {
       card.addEventListener('click', () => {
         FM.sound.tap();
         openCategoryDetail(Number(card.dataset.opencat));
@@ -306,6 +298,92 @@
         FM.router.refresh();
       }
     });
+  }
+
+  function refreshFeed(withSkeleton = false) {
+    const list = getFiltered();
+    const { totalIn, totalOut, net, incPct, expPct } = computeCashflowSummary(list);
+    const elIn = document.getElementById('tx-stat-in');
+    const elOut = document.getElementById('tx-stat-out');
+    const elNetLbl = document.getElementById('tx-stat-net-lbl');
+    const elNet = document.getElementById('tx-stat-net');
+    const elRIn = document.getElementById('tx-ratio-in');
+    const elRExp = document.getElementById('tx-ratio-exp');
+
+    if (elIn) elIn.textContent = `+${FM.util.fmtShort(totalIn, true)}`;
+    if (elOut) elOut.textContent = `-${FM.util.fmtShort(totalOut, true)}`;
+    if (elNetLbl) elNetLbl.textContent = `Ròng (${list.length} GD)`;
+    if (elNet) {
+      elNet.className = `t-sm fw-8 num ${net >= 0 ? 'c-inc' : 'c-exp'}`;
+      elNet.textContent = `${net >= 0 ? '+' : ''}${FM.util.fmtShort(net, true)}`;
+    }
+    if (elRIn) elRIn.style.width = `${incPct}%`;
+    if (elRExp) elRExp.style.width = `${expPct}%`;
+
+    const applyLive = (el) => {
+      el.innerHTML = renderFeedHTML(list);
+      bindFeed();
+    };
+    if (withSkeleton && FM.skeleton?.swap) {
+      FM.skeleton.swap('tx-list-container', FM.skeleton.rows(4, 'tx'), applyLive);
+    } else {
+      const wrap = document.getElementById('tx-list-container');
+      if (wrap) applyLive(wrap);
+    }
+  }
+
+  function mount() {
+    const searchInp = document.getElementById('tx-search-inp');
+    const clrBtn = document.getElementById('tx-search-clr');
+    searchInp?.addEventListener('input', (e) => {
+      filter.search = e.target.value;
+      clrBtn?.classList.toggle('hidden', !filter.search);
+      refreshFeed(false);
+    });
+
+    clrBtn?.addEventListener('click', () => {
+      FM.sound.tap();
+      filter.search = '';
+      if (searchInp) searchInp.value = '';
+      clrBtn.classList.add('hidden');
+      refreshFeed(false);
+    });
+
+    document.querySelectorAll('[data-txview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        FM.sound.tap();
+        filter.view = btn.dataset.txview;
+        document.querySelectorAll('[data-txview]').forEach((x) => x.classList.toggle('active', x === btn));
+        persistFilter();
+        refreshFeed(true);
+      });
+    });
+
+    document.getElementById('tx-curmonth-chip')?.addEventListener('click', (e) => {
+      FM.sound.tap();
+      const curYM = FM.util.todayISO().slice(0, 7);
+      filter.month = filter.month === curYM ? '' : curYM;
+      e.currentTarget.classList.toggle('active', filter.month === curYM);
+      persistFilter();
+      refreshFeed(true);
+    });
+
+    document.querySelectorAll('[data-ftype]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        FM.sound.tap();
+        filter.type = btn.dataset.ftype;
+        document.querySelectorAll('[data-ftype]').forEach((x) => x.classList.toggle('active', x === btn));
+        persistFilter();
+        refreshFeed(true);
+      });
+    });
+
+    document.getElementById('tx-filter-btn')?.addEventListener('click', () => {
+      FM.sound.tap();
+      openFilterSheet();
+    });
+
+    bindFeed();
   }
 
   function openFilterSheet() {
@@ -335,6 +413,7 @@
       onMount: (body, footer) => {
         body.querySelector('#flt-reset').addEventListener('click', () => {
           filter.type = 'all'; filter.month = ''; filter.walletId = 'all'; filter.minAmount = ''; filter.maxAmount = '';
+          persistFilter();
           FM.sound.tap(); FM.sheet.close(); FM.router.refresh();
         });
         FM.micro.bindBiSlider(footer.querySelector('[data-bislider]'), {
@@ -344,6 +423,7 @@
             filter.walletId = body.querySelector('#flt-wallet').value;
             filter.minAmount = body.querySelector('#flt-min').value;
             filter.maxAmount = body.querySelector('#flt-max').value;
+            persistFilter();
             FM.sound.tap(); FM.sheet.close(); FM.router.refresh();
           }
         });
@@ -487,7 +567,7 @@
         </div>
 
         ${tx ? `
-          <div class="tx-seg-ctrl mb-10" style="grid-template-columns:1fr 1fr;">
+          <div class="tx-seg-ctrl mb-10" data-segkey="cat-detail-tab" style="grid-template-columns:repeat(2,minmax(0,1fr));">
             <button type="button" class="tx-seg-btn ${activeTab === 'edit' ? 'active' : ''}" data-cdtab="edit">
               <i class="fa-solid fa-pen-to-square"></i> Sửa DM
             </button>
@@ -580,6 +660,7 @@
         };
         const bind = () => {
           syncFooter();
+          FM.micro?.bindLiquidSegs?.(body);
           body.querySelectorAll('[data-cdtab]').forEach((b) => {
             b.addEventListener('click', () => {
               FM.sound.tap();

@@ -2,12 +2,13 @@
    05. Stats — Ultra-Compact Pro Analytics (Minimal Text)
    ========================================================= */
 (function (FM) {
-  let period = 'month';
-  let chartTab = 'line'; // 'line' | 'bar'
+  function curPeriod() { return FM.state.prefs?.statsPeriod || 'month'; }
+  function curChartTab() { return FM.state.prefs?.statsChartTab || 'line'; }
 
-  function setPeriod(p) { period = p; }
+  function setPeriod(p) { FM.store?.savePrefs?.({ statsPeriod: p }); }
 
   function getPeriodTxs() {
+    const period = curPeriod();
     const all = FM.store.filteredTransactionsByWallet(FM.state.transactions);
     const now = new Date();
     const today = FM.util.todayISO();
@@ -36,7 +37,9 @@
     return Math.max(15, Math.min(100, score));
   }
 
-  function render() {
+  function renderBodyHTML() {
+    const period = curPeriod();
+    const chartTab = curChartTab();
     const txs = getPeriodTxs();
     const expenses = txs.filter((t) => t.type === 'expense');
     const incomes = txs.filter((t) => t.type === 'income');
@@ -77,30 +80,18 @@
     const workBudgetLeft = workBudget ? workBudget.amount - workExp : null;
 
     return `
-      <div class="flex col g-8">
-        <!-- Period Tabs -->
-        <div class="tx-seg-ctrl" style="grid-template-columns:repeat(5,1fr);">
-          ${[
-            ['7d', '7N'],
-            ['month', 'Tháng'],
-            ['3m', '3T'],
-            ['year', 'Năm'],
-            ['work', 'Làm']
-          ].map(([k, lbl]) => `<button class="tx-seg-btn ${period === k ? 'active' : ''}" data-sper="${k}">${lbl}</button>`).join('')}
-        </div>
-
         <!-- Unified Compact Hero -->
         <div class="card-titanium flex items-c just-b g-10">
           <div class="f1">
             <div class="flex items-c g-10">
               <div>
-                <div class="t-2xs" style="opacity:0.65;">${period === 'work' ? 'Chi đi làm' : 'Chi tiêu'}</div>
-                <div class="t-xl fw-8 num" style="color:#FDA4AF;">-${FM.util.fmt(period === 'work' ? workExp : totalExp, true)}</div>
+                <div class="t-2xs c-2">${period === 'work' ? 'Chi đi làm' : 'Chi tiêu'}</div>
+                <div class="t-xl fw-8 num c-exp">-${FM.util.fmt(period === 'work' ? workExp : totalExp, true)}</div>
               </div>
-              <div style="width:1px;height:26px;background:rgba(255,255,255,0.14);"></div>
+              <div style="width:1px;height:26px;background:var(--border);"></div>
               <div>
-                <div class="t-2xs" style="opacity:0.65;">${period === 'work' ? 'Còn lại' : 'Thu nhập'}</div>
-                <div class="t-md fw-8 num" style="color:#6EE7B7;">
+                <div class="t-2xs c-2">${period === 'work' ? 'Còn lại' : 'Thu nhập'}</div>
+                <div class="t-md fw-8 num c-inc">
                   ${period === 'work' ? (workBudgetLeft !== null ? FM.util.fmtShort(workBudgetLeft, true) : '—') : `+${FM.util.fmtShort(totalInc, true)}`}
                 </div>
               </div>
@@ -108,11 +99,11 @@
           </div>
           <div class="goal-ring" style="width:38px;height:38px;">
             <svg viewBox="0 0 38 38" style="width:38px;height:38px;">
-              <circle cx="19" cy="19" r="16" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="3.5"/>
+              <circle cx="19" cy="19" r="16" fill="none" stroke="var(--surf-2)" stroke-width="3.5"/>
               <circle cx="19" cy="19" r="16" fill="none" stroke="${health >= 75 ? '#34D399' : health >= 50 ? '#FBBF24' : '#FB7185'}" stroke-width="3.5"
                 stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOff}"/>
             </svg>
-            <div class="goal-ring-ico t-2xs fw-8 num" style="color:#fff;">${health}</div>
+            <div class="goal-ring-ico t-2xs fw-8 num c-1">${health}</div>
           </div>
         </div>
 
@@ -135,13 +126,13 @@
         <!-- Switchable Chart Card (Line vs 4M Bar) -->
         <div class="card">
           <div class="flex items-c just-b mb-6">
-            <div class="sec-title"><i class="fa-solid fa-chart-area"></i> ${chartTab === 'line' ? 'Dòng tiền' : '4 tháng'}</div>
-            <div class="tx-seg-ctrl" style="grid-template-columns:1fr 1fr;width:130px;">
-              <button type="button" class="tx-seg-btn ${chartTab === 'line' ? 'active' : ''}" data-ctab="line" style="padding:3px;">Ngày</button>
-              <button type="button" class="tx-seg-btn ${chartTab === 'bar' ? 'active' : ''}" data-ctab="bar" style="padding:3px;">Tháng</button>
+            <div class="sec-title" id="st-chart-title"><i class="fa-solid fa-chart-area"></i> ${chartTab === 'line' ? 'Dòng tiền' : '4 tháng'}</div>
+            <div class="tx-seg-ctrl tx-seg-sm" data-segkey="stats-chart" style="grid-template-columns:repeat(2,minmax(0,1fr));width:124px;max-width:100%;">
+              <button type="button" class="tx-seg-btn ${chartTab === 'line' ? 'active' : ''}" data-ctab="line">Ngày</button>
+              <button type="button" class="tx-seg-btn ${chartTab === 'bar' ? 'active' : ''}" data-ctab="bar">Tháng</button>
             </div>
           </div>
-          <div class="chart-box chart-box-sm"><canvas id="st-main-chart"></canvas></div>
+          <div class="chart-box chart-box-sm" id="st-chart-box"><canvas id="st-main-chart"></canvas></div>
         </div>
 
         <!-- Category Doughnut -->
@@ -194,22 +185,30 @@
         ${period === 'work' && expenses.length ? `
           <div id="st-work-list">${expenses.map((t) => FM.pages.transactions.renderRow(t)).join('')}</div>
         ` : ''}
+    `;
+  }
+
+  function render() {
+    const period = curPeriod();
+    return `
+      <div class="flex col g-8">
+        <!-- Period Tabs -->
+        <div class="tx-seg-ctrl" data-segkey="stats-period" style="grid-template-columns:repeat(5,minmax(0,1fr));">
+          ${[
+            ['7d', '7N'],
+            ['month', 'Tháng'],
+            ['3m', '3T'],
+            ['year', 'Năm'],
+            ['work', 'Làm']
+          ].map(([k, lbl]) => `<button class="tx-seg-btn ${period === k ? 'active' : ''}" data-sper="${k}">${lbl}</button>`).join('')}
+        </div>
+
+        <div id="stats-body-wrap" class="flex col g-8">${renderBodyHTML()}</div>
       </div>
     `;
   }
 
-  function mount() {
-    document.querySelectorAll('[data-sper]').forEach((b) => {
-      b.addEventListener('click', () => { FM.sound.tap(); period = b.dataset.sper; FM.router.refresh(); });
-    });
-    document.querySelectorAll('[data-ctab]').forEach((b) => {
-      b.addEventListener('click', () => { FM.sound.tap(); chartTab = b.dataset.ctab; FM.router.refresh(); });
-    });
-    document.querySelectorAll('[data-stcat]').forEach((b) => {
-      b.addEventListener('click', () => { FM.sound.tap(); FM.pages.transactions.openCategoryDetail(Number(b.dataset.stcat)); });
-    });
-
-    const txs = getPeriodTxs();
+  function renderMainChart(chartTab, txs) {
     if (chartTab === 'line') {
       const dayMap = {};
       txs.forEach((t) => {
@@ -238,6 +237,36 @@
       }
       FM.charts.renderBarComparison('st-main-chart', mLabels, mInc, mExp);
     }
+  }
+
+  function mountBody() {
+    const txs = getPeriodTxs();
+    const chartTab = curChartTab();
+    FM.micro?.bindLiquidSegs?.(document.getElementById('stats-body-wrap'));
+    FM.micro?.bindTitaniumTilt?.(document.getElementById('stats-body-wrap'));
+
+    document.querySelectorAll('[data-ctab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        FM.sound.tap();
+        const nextTab = b.dataset.ctab;
+        document.querySelectorAll('[data-ctab]').forEach((x) => x.classList.toggle('active', x === b));
+        FM.store?.savePrefs?.({ statsChartTab: nextTab });
+        const titleEl = document.getElementById('st-chart-title');
+        if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-chart-area"></i> ${nextTab === 'line' ? 'Dòng tiền' : '4 tháng'}`;
+        const draw = (box) => {
+          box.innerHTML = '<canvas id="st-main-chart"></canvas>';
+          renderMainChart(nextTab, getPeriodTxs());
+        };
+        if (FM.skeleton?.swap) FM.skeleton.swap('st-chart-box', FM.skeleton.chartCardHTML(nextTab === 'bar' ? 4 : 7), draw);
+        else draw(document.getElementById('st-chart-box'));
+      });
+    });
+
+    document.querySelectorAll('[data-stcat]').forEach((b) => {
+      b.addEventListener('click', () => { FM.sound.tap(); FM.pages.transactions.openCategoryDetail(Number(b.dataset.stcat)); });
+    });
+
+    renderMainChart(chartTab, txs);
 
     const byCat = {};
     txs.filter((t) => t.type === 'expense').forEach((t) => { byCat[t.categoryId] = (byCat[t.categoryId] || 0) + t.amount; });
@@ -258,6 +287,24 @@
       onEditCategory: (id) => FM.pages.transactions.openCategoryForTx(id),
       onDelete: async (id) => { await FM.store.deleteTransaction(id); FM.micro.toast('Đã xóa'); FM.router.refresh(); }
     });
+  }
+
+  function mount() {
+    document.querySelectorAll('[data-sper]').forEach((b) => {
+      b.addEventListener('click', () => {
+        FM.sound.tap();
+        const per = b.dataset.sper;
+        document.querySelectorAll('[data-sper]').forEach((x) => x.classList.toggle('active', x === b));
+        FM.store?.savePrefs?.({ statsPeriod: per });
+        const applyLive = (wrap) => {
+          wrap.innerHTML = renderBodyHTML();
+          mountBody();
+        };
+        if (FM.skeleton?.swap) FM.skeleton.swap('stats-body-wrap', FM.skeleton.statsBodyHTML(per, curChartTab()), applyLive);
+        else applyLive(document.getElementById('stats-body-wrap'));
+      });
+    });
+    mountBody();
   }
 
   FM.pages.stats = { render, mount, setPeriod };

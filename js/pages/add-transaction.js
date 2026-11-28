@@ -92,7 +92,9 @@
 
     const ocrBadgeHTML = () => {
       if (ocrStatus === 'scanning') {
-        return '<div class="wiz-ocr-badge scanning" id="wiz-ocr-pill"><i class="fa-solid fa-wand-magic-sparkles fa-spin"></i> Đang quét hóa đơn...</div>';
+        return FM.skeleton?.ocrPillHTML
+          ? FM.skeleton.ocrPillHTML('Đang quét hóa đơn...')
+          : '<div class="wiz-ocr-badge scanning" id="wiz-ocr-pill"><i class="fa-solid fa-wand-magic-sparkles fa-spin"></i> Đang quét hóa đơn...</div>';
       }
       if (ocrStatus === 'found' && ocrSummary) {
         return `<div class="wiz-ocr-badge found" id="wiz-ocr-pill"><i class="fa-solid fa-wand-magic-sparkles"></i> ${ocrSummary}</div>`;
@@ -252,7 +254,7 @@
             <div class="wiz-cam-reticle ${camState === 'live' ? '' : 'hidden'}"></div>
             <div class="wiz-cam-flash" id="wiz-cam-flash"></div>
             <div id="wiz-cam-fallback" class="flex col items-c just-c g-10 ${camState === 'live' ? 'hidden' : ''}" style="position:relative;z-index:2;color:#E2E8F0;padding:18px;text-align:center;">
-              <div class="ico-box" style="width:48px;height:48px;border-radius:16px;background:rgba(255,255,255,0.1);color:#34D399;font-size:20px;">
+              <div class="ico-box" style="width:48px;height:48px;border-radius:16px;background:rgba(255,255,255,0.1);color:var(--brand-l);font-size:20px;">
                 <i class="fa-solid fa-camera"></i>
               </div>
               <div class="t-xs fw-7">Chụp hóa đơn</div>
@@ -751,13 +753,28 @@
           title: 'Ngày & Giờ',
           mode: 'compact',
           html: `
-            <div class="grid-2 field" style="margin-bottom:0">
+            <div class="scroll-x g-4 mb-8">
+              <button type="button" class="pill" data-qdate="today">Hôm nay</button>
+              <button type="button" class="pill" data-qdate="yesterday">Hôm qua</button>
+              <button type="button" class="pill" data-qdate="now">Ngay bây giờ</button>
+            </div>
+            <div class="grid-2 field" style="grid-template-columns:minmax(0,1.4fr) minmax(0,0.9fr);margin-bottom:0">
               <div><label class="field-lbl">Ngày</label><input type="date" class="input" id="pd-date" value="${draft.date}"></div>
               <div><label class="field-lbl">Giờ</label><input type="time" class="input" id="pd-time" value="${draft.time}"></div>
             </div>
           `,
           footerHtml: FM.micro.biSliderHTML({ cancelLabel: 'Hủy', confirmLabel: 'Chọn' }),
           onMount: (dBody, dFoot) => {
+            dBody.querySelectorAll('[data-qdate]').forEach((qb) => {
+              qb.addEventListener('click', () => {
+                FM.sound.tap();
+                const d = new Date();
+                if (qb.dataset.qdate === 'yesterday') d.setDate(d.getDate() - 1);
+                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                dBody.querySelector('#pd-date').value = iso;
+                if (qb.dataset.qdate === 'now') dBody.querySelector('#pd-time').value = FM.util.nowTime();
+              });
+            });
             FM.micro.bindBiSlider(dFoot.querySelector('[data-bislider]'), {
               onConfirm: () => {
                 dirty.date = true;

@@ -47,21 +47,24 @@
           }).join('')}
         </div>
 
-        <div class="flex col g-6" id="wal-list-wrap">
+        <div id="wal-list-wrap">
           ${wallets.map((w) => {
             const meta = TYPE_INFO[w.type] || TYPE_INFO.cash;
-            return `
-              <div class="card card-tap flex items-c just-b" data-editwal="${w.id}">
-                <div class="flex items-c g-8">
-                  <div class="ico-box" style="background:${w.color || meta.color}">${FM.util.renderIcon(w.icon, w.iconColor || meta.iconColor)}</div>
-                  <div>
-                    <div class="t-sm fw-7">${w.name}</div>
-                    <div class="t-2xs c-3">${meta.label}</div>
-                  </div>
+            const isSel = String(activeWId) === String(w.id);
+            const contentHtml = `
+              <div class="ico-box" style="background:${w.color || meta.color}">${FM.util.renderIcon(w.icon, w.iconColor || meta.iconColor)}</div>
+              <div class="f1" style="min-width:0">
+                <div class="flex items-c g-6">
+                  <span class="t-sm fw-7 ellipsis">${w.name}</span>
+                  ${isSel ? '<span class="badge badge-brand">Đang lọc</span>' : ''}
                 </div>
-                <div class="t-md fw-8 num">${FM.util.fmt(w.balance, true)}</div>
+                <div class="t-2xs c-3">${meta.label}</div>
+              </div>
+              <div class="text-r" style="flex-shrink:0">
+                <div class="t-sm fw-8 num">${FM.util.fmt(w.balance, true)}</div>
               </div>
             `;
+            return FM.swipeRow.render({ id: w.id, type: 'wallet', contentHtml });
           }).join('')}
         </div>
 
@@ -147,18 +150,37 @@
         FM.sound.tap();
         const wid = Number(el.dataset.focuswal);
         const cur = FM.state.settings.activeWalletId;
-        FM.state.settings.activeWalletId = String(cur) === String(wid) ? 'all' : wid;
-        await FM.db.setSetting('activeWalletId', FM.state.settings.activeWalletId);
-        FM.micro.toast(FM.state.settings.activeWalletId === 'all' ? 'Xem tất cả ví' : `Lọc: ${FM.util.getWallet(wid).name}`);
+        const nextWid = String(cur) === String(wid) ? 'all' : wid;
+        await FM.store.setSetting('activeWalletId', nextWid);
+        FM.micro.toast(nextWid === 'all' ? 'Xem tất cả ví' : `Lọc: ${FM.util.getWallet(wid).name}`);
         FM.router.refresh();
       });
     });
-    document.querySelectorAll('[data-editwal]').forEach((el) => {
-      el.addEventListener('click', () => {
+    FM.swipeRow.bindAll(document.getElementById('wal-list-wrap'), {
+      onTap: (id) => {
         FM.sound.tap();
-        const w = FM.state.wallets.find((x) => x.id === Number(el.dataset.editwal));
+        const w = FM.state.wallets.find((x) => Number(x.id) === Number(id));
         if (w) openWalletSheet(w);
-      });
+      },
+      onEdit: (id) => {
+        const w = FM.state.wallets.find((x) => Number(x.id) === Number(id));
+        if (w) openWalletSheet(w);
+      },
+      onDelete: async (id) => {
+        if (FM.state.wallets.length <= 1) {
+          FM.sound.error();
+          FM.micro.toast('Cần giữ ít nhất 1 ví');
+          FM.router.refresh();
+          return;
+        }
+        await FM.db.remove('wallets', Number(id));
+        if (String(FM.state.settings.activeWalletId) === String(id)) {
+          await FM.store.setSetting('activeWalletId', 'all');
+        }
+        await FM.store.reloadAll();
+        FM.micro.toast('Đã xóa ví');
+        FM.router.refresh();
+      }
     });
     FM.swipeRow.bindAll(document.getElementById('wal-transfers-list'), {
       onTap: (id) => FM.pages.transactions.openDetail(id),

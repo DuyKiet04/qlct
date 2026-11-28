@@ -3,10 +3,10 @@
    ========================================================= */
 (function (FM) {
   const MONTHS = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
-  let workOnly = false;
 
+  function isWorkOnly() { return !!FM.state.prefs?.calWorkOnly; }
   function setWorkOnly(val) {
-    workOnly = !!val;
+    FM.store?.savePrefs?.({ calWorkOnly: !!val });
   }
 
   function isWorkTx(t) {
@@ -15,6 +15,7 @@
   }
 
   function render() {
+    const workOnly = isWorkOnly();
     const y = FM.state.calYear;
     const m = FM.state.calMonth;
     const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
@@ -166,7 +167,7 @@
 
         <div>
           <div class="sec-hd">
-            <div class="sec-title">
+            <div class="sec-title" id="cal-sel-hdr">
               <i class="fa-regular fa-calendar-check"></i> ${FM.util.fmtDateShort(sel)}
               ${workOnly ? '<span class="badge badge-info">Đi làm</span>' : ''}
               ${selExp ? `<span class="t-2xs c-exp num">-${FM.util.fmtShort(selExp, true)}</span>` : ''}
@@ -188,13 +189,23 @@
     FM.state.calMonth += delta;
     if (FM.state.calMonth > 11) { FM.state.calMonth = 0; FM.state.calYear++; }
     if (FM.state.calMonth < 0)  { FM.state.calMonth = 11; FM.state.calYear--; }
-    FM.router.refresh();
+    FM.store?.savePrefs?.({ calYear: FM.state.calYear, calMonth: FM.state.calMonth });
+    FM.router.refresh({ skeleton: true, delay: 170 });
   }
 
   function openAddSheet() {
     FM.pages.addTransaction.open({
       date: FM.state.calSelectedDate || FM.util.todayISO(),
-      isWork: workOnly
+      isWork: isWorkOnly()
+    });
+  }
+
+  function bindDayList() {
+    FM.swipeRow.bindAll(document.getElementById('cal-day-list'), {
+      onTap: (id) => { FM.sound.tap(); FM.pages.transactions.openDetail(id); },
+      onEdit: (id) => FM.pages.addTransaction.open({ editId: id }),
+      onEditCategory: (id) => FM.pages.transactions.openCategoryForTx(id),
+      onDelete: async (id) => { await FM.store.deleteTransaction(id); FM.micro.toast('Đã xóa'); FM.router.refresh(); }
     });
   }
 
@@ -203,22 +214,40 @@
     document.getElementById('cal-next')?.addEventListener('click', () => stepMonth(1));
     document.getElementById('cal-work-sw')?.addEventListener('click', () => {
       FM.sound.tap();
-      workOnly = !workOnly;
-      FM.router.refresh();
+      setWorkOnly(!isWorkOnly());
+      FM.router.refresh({ skeleton: true, delay: 170 });
     });
     document.querySelectorAll('[data-calday]').forEach((c) => {
-      c.addEventListener('click', () => { FM.sound.tap(); FM.state.calSelectedDate = c.dataset.calday; FM.router.refresh(); });
+      c.addEventListener('click', () => {
+        FM.sound.tap();
+        const iso = c.dataset.calday;
+        FM.state.calSelectedDate = iso;
+        FM.store?.savePrefs?.({ calSelectedDate: iso });
+        document.querySelectorAll('[data-calday]').forEach((x) => x.classList.toggle('selected', x === c));
+
+        const workOnly = isWorkOnly();
+        const allWalletTxs = FM.store.filteredTransactionsByWallet(FM.state.transactions);
+        const scopedTxs = workOnly ? allWalletTxs.filter(isWorkTx) : allWalletTxs;
+        const selTxs = scopedTxs.filter((t) => t.date === iso);
+        const selExp = selTxs.filter((t) => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+        const selInc = selTxs.filter((t) => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+        const hdr = document.getElementById('cal-sel-hdr');
+        if (hdr) {
+          hdr.innerHTML = `<i class="fa-regular fa-calendar-check"></i> ${FM.util.fmtDateShort(iso)} ${workOnly ? '<span class="badge badge-info">Đi làm</span>' : ''} ${selExp ? `<span class="t-2xs c-exp num">-${FM.util.fmtShort(selExp, true)}</span>` : ''} ${selInc ? `<span class="t-2xs c-inc num">+${FM.util.fmtShort(selInc, true)}</span>` : ''}`;
+        }
+        const applyLive = (el) => {
+          el.innerHTML = selTxs.length ? selTxs.map((t) => FM.pages.transactions.renderRow(t)).join('') : `<div class="card empty-box"><div class="t-xs">${workOnly ? 'Không có chi/thu đi làm ngày này' : 'Không có giao dịch ngày này'}</div></div>`;
+          bindDayList();
+        };
+        if (FM.skeleton?.swap) FM.skeleton.swap('cal-day-list', FM.skeleton.rows(2, 'tx'), applyLive, { delay: 145 });
+        else applyLive(document.getElementById('cal-day-list'));
+      });
     });
     document.querySelectorAll('[data-calwcat]').forEach((b) => {
       b.addEventListener('click', () => { FM.sound.tap(); FM.pages.transactions.openCategoryDetail(Number(b.dataset.calwcat)); });
     });
 
-    FM.swipeRow.bindAll(document.getElementById('cal-day-list'), {
-      onTap: (id) => { FM.sound.tap(); FM.pages.transactions.openDetail(id); },
-      onEdit: (id) => FM.pages.addTransaction.open({ editId: id }),
-      onEditCategory: (id) => FM.pages.transactions.openCategoryForTx(id),
-      onDelete: async (id) => { await FM.store.deleteTransaction(id); FM.micro.toast('Đã xóa'); FM.router.refresh(); }
-    });
+    bindDayList();
 
     const grid = document.getElementById('cal-swipe-area');
     if (grid) {
@@ -231,5 +260,5 @@
     }
   }
 
-  FM.pages.calendar = { render, mount, setWorkOnly, isWorkOnly: () => workOnly, openAddSheet };
+  FM.pages.calendar = { render, mount, setWorkOnly, isWorkOnly, openAddSheet };
 })(window.FM = window.FM || {});

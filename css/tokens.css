@@ -1,9 +1,9 @@
 /* =========================================================
-   FinMaster — Apple iOS 26 Liquid Glass Design System
-   Single Unified Theme (Light System Gray 6 & Dark OLED)
+   FinMaster — Multi-Company Design System Tokens
+   Apple iOS 26 · Google Material 3 · Revolut · Stripe · Spotify · Samsung
    ========================================================= */
 :root {
-  /* Apple iOS 26 Light Frosted Canvas */
+  /* Default: Apple iOS 26 Light Liquid Glass */
   --bg:           #F2F2F7;
   --bg-2:         #E5E5EA;
   --bg-elev:      rgba(255, 255, 255, 0.90);
@@ -13,12 +13,12 @@
   --border:       rgba(60, 60, 67, 0.09);
   --border-hi:    rgba(255, 255, 255, 0.96);
 
-  /* SF Pro Ink Hierarchy */
+  /* Ink Hierarchy */
   --text:         #111114;
   --text-2:       #48484E;
   --text-3:       #8E8E93;
 
-  /* Apple iOS 26 Signature Accent (Vibrant Orange) */
+  /* Apple Signature Accent */
   --brand:        #FF6B00;
   --brand-d:      #D95300;
   --brand-l:      #FF8F33;
@@ -26,7 +26,7 @@
   --brand-tint:   rgba(255, 107, 0, 0.11);
   --brand-glow:   rgba(255, 107, 0, 0.28);
 
-  /* Apple iOS Semantic Colors */
+  /* Semantic Colors */
   --inc:          #248A3D;
   --inc-bg:       rgba(52, 199, 89, 0.14);
   --exp:          #FF3B30;
@@ -38,7 +38,7 @@
   --violet:       #5856D6;
   --violet-bg:    rgba(88, 86, 214, 0.13);
 
-  /* Apple Continuous Radii */
+  /* Continuous Radii */
   --r-xs:   8px;
   --r-sm:   12px;
   --r-md:   16px;
@@ -59,13 +59,19 @@
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
 
-  /* Apple Spring Physics */
+  /* Spring Physics */
   --ease:     cubic-bezier(0.25, 1, 0.5, 1);
   --spring:   cubic-bezier(0.32, 1.48, 0.58, 1);
   --sheet-ms: 340ms;
+
+  /* Facebook-Style Skeleton Shimmer */
+  --skel-base:   rgba(15, 23, 42, 0.075);
+  --skel-base-2: rgba(15, 23, 42, 0.12);
+  --skel-edge:   rgba(255, 255, 255, 0.30);
+  --skel-hi:     rgba(255, 255, 255, 0.84);
 }
 
-/* Apple iOS 26 True OLED Dark Mode */
+/* Apple iOS 26 Dark OLED */
 [data-dark="1"] {
   --bg:           #000000;
   --bg-2:         #1C1C1E;
@@ -94,4 +100,143 @@
   --sh-md:        0 12px 30px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --sh-lg:        0 24px 52px rgba(0, 0, 0, 0.68);
   --sh-glass:     0 14px 36px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --skel-base:    rgba(255, 255, 255, 0.085);
+  --skel-base-2:  rgba(255, 255, 255, 0.14);
+  --skel-edge:    rgba(255, 255, 255, 0.05);
+  --skel-hi:      rgba(255, 255, 255, 0.18);
+}
+
+/* 2. Google Material 3 (Material You) */
+[data-theme="google"] {
+  --bg:           #F3F6FC;
+  --bg-2:         #E5EBF6;
+  --surf:         rgba(255, 255, 255, 0.90);
+  --surf-glass:   rgba(246, 249, 255, 0.78);
+  --brand:        #1A73E8;
+  --brand-d:      #1557B0;
+  --brand-l:      #4C8BF5;
+  --brand-soft:   rgba(26, 115, 232, 0.15);
+  --brand-tint:   rgba(26, 115, 232, 0.10);
+  --brand-glow:   rgba(26, 115, 232, 0.28);
+}
+[data-theme="google"][data-dark="1"] {
+  --bg:           #0E1117;
+  --bg-2:         #191E28;
+  --bg-elev:      rgba(27, 33, 44, 0.92);
+  --surf:         rgba(27, 33, 44, 0.86);
+  --surf-glass:   rgba(22, 27, 36, 0.80);
+  --brand:        #2B7EF0;
+  --brand-d:      #1A73E8;
+  --brand-l:      #8AB4F8;
+  --brand-soft:   rgba(138, 180, 248, 0.20);
+  --brand-tint:   rgba(138, 180, 248, 0.15);
+  --brand-glow:   rgba(76, 139, 245, 0.36);
+}
+
+/* 3. Revolut Ultra (Modern European Fintech) */
+[data-theme="revolut"] {
+  --bg:           #F4F5F8;
+  --bg-2:         #E7E9F0;
+  --surf:         rgba(255, 255, 255, 0.90);
+  --surf-glass:   rgba(248, 249, 252, 0.78);
+  --brand:        #0075EB;
+  --brand-d:      #005EC4;
+  --brand-l:      #3B9BFF;
+  --brand-soft:   rgba(0, 117, 235, 0.14);
+  --brand-tint:   rgba(0, 117, 235, 0.10);
+  --brand-glow:   rgba(0, 117, 235, 0.30);
+}
+[data-theme="revolut"][data-dark="1"] {
+  --bg:           #080A0F;
+  --bg-2:         #141822;
+  --bg-elev:      rgba(20, 24, 34, 0.92);
+  --surf:         rgba(20, 24, 34, 0.86);
+  --surf-glass:   rgba(16, 19, 28, 0.80);
+  --brand:        #0A84FF;
+  --brand-d:      #0068D6;
+  --brand-l:      #58A6FF;
+  --brand-soft:   rgba(10, 132, 255, 0.22);
+  --brand-tint:   rgba(10, 132, 255, 0.16);
+  --brand-glow:   rgba(10, 132, 255, 0.38);
+}
+
+/* 4. Stripe Atlas (Crisp Indigo Blurple & Midnight Navy) */
+[data-theme="stripe"] {
+  --bg:           #F6F9FC;
+  --bg-2:         #E6EBF3;
+  --surf:         rgba(255, 255, 255, 0.92);
+  --surf-glass:   rgba(248, 250, 254, 0.80);
+  --brand:        #635BFF;
+  --brand-d:      #4B45C6;
+  --brand-l:      #8781FF;
+  --brand-soft:   rgba(99, 91, 255, 0.14);
+  --brand-tint:   rgba(99, 91, 255, 0.10);
+  --brand-glow:   rgba(99, 91, 255, 0.30);
+}
+[data-theme="stripe"][data-dark="1"] {
+  --bg:           #071324;
+  --bg-2:         #0D213B;
+  --bg-elev:      rgba(13, 33, 59, 0.92);
+  --surf:         rgba(13, 33, 59, 0.86);
+  --surf-glass:   rgba(10, 26, 48, 0.82);
+  --brand:        #7A73FF;
+  --brand-d:      #635BFF;
+  --brand-l:      #A29DFF;
+  --brand-soft:   rgba(122, 115, 255, 0.24);
+  --brand-tint:   rgba(122, 115, 255, 0.17);
+  --brand-glow:   rgba(122, 115, 255, 0.40);
+}
+
+/* 5. Spotify Pulse (High-Contrast Mint & Carbon Dark) */
+[data-theme="spotify"] {
+  --bg:           #F2F8F4;
+  --bg-2:         #E2EFE7;
+  --surf:         rgba(255, 255, 255, 0.90);
+  --surf-glass:   rgba(245, 251, 247, 0.78);
+  --brand:        #169B45;
+  --brand-d:      #117E37;
+  --brand-l:      #1ED760;
+  --brand-soft:   rgba(29, 185, 84, 0.15);
+  --brand-tint:   rgba(29, 185, 84, 0.11);
+  --brand-glow:   rgba(29, 185, 84, 0.28);
+}
+[data-theme="spotify"][data-dark="1"] {
+  --bg:           #121212;
+  --bg-2:         #1E1E1E;
+  --bg-elev:      rgba(28, 28, 28, 0.92);
+  --surf:         rgba(26, 26, 26, 0.88);
+  --surf-glass:   rgba(22, 22, 22, 0.82);
+  --brand:        #1DB954;
+  --brand-d:      #169B45;
+  --brand-l:      #1ED760;
+  --brand-soft:   rgba(29, 185, 84, 0.22);
+  --brand-tint:   rgba(29, 185, 84, 0.16);
+  --brand-glow:   rgba(29, 185, 84, 0.36);
+}
+
+/* 6. Samsung One UI 7 (Clean Rounded Sky Horizon) */
+[data-theme="samsung"] {
+  --bg:           #F1F2F6;
+  --bg-2:         #E2E5EC;
+  --surf:         rgba(255, 255, 255, 0.92);
+  --surf-glass:   rgba(246, 247, 251, 0.80);
+  --brand:        #0381FE;
+  --brand-d:      #0266CC;
+  --brand-l:      #3E9FFF;
+  --brand-soft:   rgba(3, 129, 254, 0.14);
+  --brand-tint:   rgba(3, 129, 254, 0.10);
+  --brand-glow:   rgba(3, 129, 254, 0.28);
+}
+[data-theme="samsung"][data-dark="1"] {
+  --bg:           #010101;
+  --bg-2:         #17181C;
+  --bg-elev:      rgba(23, 24, 28, 0.92);
+  --surf:         rgba(23, 24, 28, 0.86);
+  --surf-glass:   rgba(18, 19, 24, 0.80);
+  --brand:        #1C8EFF;
+  --brand-d:      #0381FE;
+  --brand-l:      #60B0FF;
+  --brand-soft:   rgba(28, 142, 255, 0.22);
+  --brand-tint:   rgba(28, 142, 255, 0.16);
+  --brand-glow:   rgba(28, 142, 255, 0.36);
 }

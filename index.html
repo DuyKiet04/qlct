@@ -18,6 +18,31 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 
+  <!-- Pre-paint Persisted Theme & Dark Mode (Zero Flash on Reopen) -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('fm_theme') || 'ios26';
+        var d = localStorage.getItem('fm_dark') === '1' ? '1' : '0';
+        var valid = { ios26: 1, google: 1, revolut: 1, stripe: 1, spotify: 1, samsung: 1 };
+        if (!valid[t]) t = 'ios26';
+        document.documentElement.setAttribute('data-theme', t);
+        document.documentElement.setAttribute('data-dark', d);
+        var metaColors = {
+          ios26: ['#F2F2F7', '#000000'],
+          google: ['#F3F6FC', '#0E1117'],
+          revolut: ['#F4F5F8', '#080A0F'],
+          stripe: ['#F6F9FC', '#071324'],
+          spotify: ['#F2F8F4', '#121212'],
+          samsung: ['#F1F2F6', '#010101']
+        };
+        var mc = (metaColors[t] || metaColors.ios26)[d === '1' ? 1 : 0];
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', mc);
+      } catch (_) {}
+    })();
+  </script>
+
   <!-- FinMaster Pro Design System -->
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
@@ -44,6 +69,7 @@
   <script defer src="js/components/bottom-sheet.js"></script>
   <script defer src="js/components/swipe-row.js"></script>
   <script defer src="js/components/micro.js"></script>
+  <script defer src="js/components/skeleton.js"></script>
   <script defer src="js/components/charts.js"></script>
   <script defer src="js/components/lockscreen.js"></script>
   <script defer src="js/components/header-nav.js"></script>
@@ -79,6 +105,23 @@
     <div id="toast-container"></div>
     <canvas id="confetti-canvas"></canvas>
     <div id="pin-root"></div>
+    <div id="fm-splash" role="status" aria-label="Đang khởi động FinMaster">
+      <div class="splash-spacer"></div>
+      <div class="splash-center">
+        <div class="splash-orb">
+          <img src="assets/icon.svg" alt="FinMaster" class="splash-app-icon">
+        </div>
+        <div class="splash-brand">FinMaster</div>
+        <div class="splash-sub">Quản lý tài chính thông minh</div>
+        <div class="splash-track"><div class="splash-bar-fill"></div></div>
+        <div class="splash-status" id="fm-splash-msg">Đang khởi tạo hệ thống...</div>
+      </div>
+      <div class="splash-foot">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>100% Offline · Dữ liệu trên thiết bị</span>
+      </div>
+    </div>
+    <script>window.__FM_SPLASH_T0 = Date.now();</script>
   </div>
 </body>
 </html>

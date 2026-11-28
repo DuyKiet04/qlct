@@ -13,11 +13,16 @@
 
   function themeColors() {
     const dark = document.documentElement.getAttribute('data-dark') === '1';
+    let brand = '';
+    try {
+      brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim();
+    } catch (_) {}
     return {
       text: dark ? '#AEAEB2' : '#8E8E93',
       grid: dark ? 'rgba(255,255,255,0.08)' : 'rgba(60,60,67,0.07)',
       income: dark ? '#30D158' : '#248A3D',
-      expense: dark ? '#FF453A' : '#FF3B30'
+      expense: dark ? '#FF453A' : '#FF3B30',
+      brand: brand || '#FF6B00'
     };
   }
 

@@ -18,6 +18,35 @@
   let dockState = 1; // 0: peek (88px), 1: mid (46%), 2: full (82%)
   let dockTab = 'stats'; // 'stats' | 'list'
   let zoneGroup = 'area'; // 'area' | 'spot'
+  let mapPrefsHydrated = false;
+
+  function hydrateMapPrefs() {
+    if (mapPrefsHydrated) return;
+    const p = FM.state.prefs;
+    if (!p) return;
+    mapPrefsHydrated = true;
+    timeRange = p.mapTimeRange || 'all';
+    workOnly = !!p.mapWorkOnly;
+    boundsOnly = !!p.mapBoundsOnly;
+    mapType = p.mapType || 'street';
+    pinMode = p.mapPinMode || 'cluster';
+    dockTab = p.mapDockTab || 'stats';
+    zoneGroup = p.mapZoneGroup || 'area';
+    dockState = p.mapDockState !== undefined ? Number(p.mapDockState) : 1;
+  }
+
+  function saveMapPrefs() {
+    FM.store?.savePrefs?.({
+      mapTimeRange: timeRange,
+      mapWorkOnly: workOnly,
+      mapBoundsOnly: boundsOnly,
+      mapType,
+      mapPinMode: pinMode,
+      mapDockTab: dockTab,
+      mapZoneGroup: zoneGroup,
+      mapDockState: dockState
+    });
+  }
 
   const RANGE_LABELS = { all: 'Tất cả TG', month: 'Tháng này', week: '7 ngày', today: 'Hôm nay' };
   const RANGE_ORDER = ['all', 'month', 'week', 'today'];
@@ -266,6 +295,7 @@
   }
 
   function render() {
+    hydrateMapPrefs();
     const geoTxs = getGeoTxs(true);
     const stats = computeLocationStats(geoTxs);
     const expCats = FM.state.categories.filter((c) => c.type === 'expense').slice(0, 7);
@@ -273,6 +303,7 @@
     return `
       <div class="map-fullscreen">
         <div id="leaflet-map"></div>
+        ${FM.skeleton ? FM.skeleton.mapTileOverlayHTML() : ''}
         <div class="map-offline-canvas hidden" id="map-offline-fallback"></div>
 
         <!-- Floating Top Google Maps Search & Smart Filters -->
@@ -344,19 +375,7 @@
             </div>
           </div>
           <div class="map-dock-tabs">
-            <div class="flex g-4">
-              <button type="button" class="pill ${dockTab === 'stats' ? 'active' : ''}" data-mtab="stats" style="padding:3px 9px;font-size:10px;">
-                <i class="fa-solid fa-chart-pie"></i> Thống kê vị trí
-              </button>
-              <button type="button" class="pill ${dockTab === 'list' ? 'active' : ''}" data-mtab="list" style="padding:3px 9px;font-size:10px;">
-                <i class="fa-solid fa-list"></i> Giao dịch (<span id="map-tab-cnt">${geoTxs.length}</span>)
-              </button>
-            </div>
-            ${dockTab === 'stats' ? `
-              <button type="button" class="pill" id="map-zgroup-btn" style="padding:3px 8px;font-size:9.5px;">
-                ${zoneGroup === 'area' ? 'Theo khu vực' : 'Theo điểm'} <i class="fa-solid fa-arrows-rotate"></i>
-              </button>
-            ` : ''}
+            ${renderDockTabsHTML(geoTxs.length)}
           </div>
           <div class="map-dock-list" id="map-dock-list">
             ${renderDockBodyHTML(geoTxs, stats)}
@@ -364,6 +383,10 @@
         </div>
       </div>
     `;
+  }
+
+  function dismissTileSkeleton() {
+    document.getElementById('map-tile-skeleton')?.classList.add('is-done');
   }
 
   function applyGoogleTileLayer() {
@@ -375,7 +398,11 @@
       maxZoom: 20,
       attribution: '© Google Maps'
     });
-    tileLayer.on('tileerror', () => renderOfflineFallback(getGeoTxs(false)));
+    tileLayer.on('load', dismissTileSkeleton);
+    tileLayer.on('tileerror', () => {
+      dismissTileSkeleton();
+      renderOfflineFallback(getGeoTxs(false));
+    });
     tileLayer.addTo(mapInst);
   }
 
@@ -518,7 +545,26 @@
 
   let _snapToDock = null;
 
-  function syncDockAndPins() {
+  function renderDockTabsHTML(geoCount) {
+    return `
+      <div class="tx-seg-ctrl tx-seg-sm" data-segkey="map-dock-tab" style="grid-template-columns:repeat(2,minmax(0,1fr));width:auto;max-width:68%;">
+        <button type="button" class="tx-seg-btn ${dockTab === 'stats' ? 'active' : ''}" data-mtab="stats">
+          <i class="fa-solid fa-chart-pie"></i> Thống kê
+        </button>
+        <button type="button" class="tx-seg-btn ${dockTab === 'list' ? 'active' : ''}" data-mtab="list">
+          <i class="fa-solid fa-list"></i> Giao dịch (<span id="map-tab-cnt">${geoCount}</span>)
+        </button>
+      </div>
+      ${dockTab === 'stats' ? `
+        <button type="button" class="pill" id="map-zgroup-btn" style="padding:3px 8px;font-size:9.5px;flex-shrink:0;">
+          ${zoneGroup === 'area' ? 'Theo khu vực' : 'Theo điểm'} <i class="fa-solid fa-arrows-rotate"></i>
+        </button>
+      ` : ''}
+    `;
+  }
+
+  function syncDockAndPins(opts = {}) {
+    saveMapPrefs();
     const allFiltered = getGeoTxs(false);
     const visibleTxs = getGeoTxs(true);
     const stats = computeLocationStats(visibleTxs);
@@ -533,27 +579,21 @@
     if (tot) tot.textContent = FM.util.fmt(stats.grandTotal, true);
 
     if (tabsWrap) {
-      tabsWrap.innerHTML = `
-        <div class="flex g-4">
-          <button type="button" class="pill ${dockTab === 'stats' ? 'active' : ''}" data-mtab="stats" style="padding:3px 9px;font-size:10px;">
-            <i class="fa-solid fa-chart-pie"></i> Thống kê vị trí
-          </button>
-          <button type="button" class="pill ${dockTab === 'list' ? 'active' : ''}" data-mtab="list" style="padding:3px 9px;font-size:10px;">
-            <i class="fa-solid fa-list"></i> Giao dịch (<span id="map-tab-cnt">${visibleTxs.length}</span>)
-          </button>
-        </div>
-        ${dockTab === 'stats' ? `
-          <button type="button" class="pill" id="map-zgroup-btn" style="padding:3px 8px;font-size:9.5px;">
-            ${zoneGroup === 'area' ? 'Theo khu vực' : 'Theo điểm'} <i class="fa-solid fa-arrows-rotate"></i>
-          </button>
-        ` : ''}
-      `;
+      tabsWrap.innerHTML = renderDockTabsHTML(visibleTxs.length);
       bindDockTabs();
     }
 
     if (listEl) {
-      listEl.innerHTML = renderDockBodyHTML(visibleTxs, stats);
-      bindDockListInteractions(stats);
+      const applyLive = (el) => {
+        el.innerHTML = renderDockBodyHTML(visibleTxs, stats);
+        bindDockListInteractions(stats);
+      };
+      if (opts.skeleton && FM.skeleton?.swap) {
+        const skelHtml = FM.skeleton.rows(dockTab === 'list' ? 3 : 2, dockTab === 'list' ? 'tx' : 'mapLoc');
+        FM.skeleton.swap(listEl, skelHtml, applyLive, { delay: 155 });
+      } else {
+        applyLive(listEl);
+      }
     }
 
     if (mapInst && markersLayer) {
@@ -574,18 +614,19 @@
   }
 
   function bindDockTabs() {
+    FM.micro?.bindLiquidSegs?.(document.querySelector('.map-dock-tabs'));
     document.querySelectorAll('[data-mtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         FM.sound.tap();
         dockTab = btn.dataset.mtab;
         if (dockState === 0 && _snapToDock) _snapToDock(1, false);
-        syncDockAndPins();
+        syncDockAndPins({ skeleton: true });
       });
     });
     document.getElementById('map-zgroup-btn')?.addEventListener('click', () => {
       FM.sound.tap();
       zoneGroup = zoneGroup === 'area' ? 'spot' : 'area';
-      syncDockAndPins();
+      syncDockAndPins({ skeleton: true });
     });
   }
 
@@ -645,6 +686,7 @@
       const chev = document.getElementById('map-dock-chev');
       if (chev) chev.className = `fa-solid fa-chevron-${dockState === 2 ? 'down' : 'up'} t-2xs c-3`;
       document.getElementById('map-stats-btn')?.classList.toggle('active', dockTab === 'stats' && dockState > 0);
+      saveMapPrefs();
       if (withSound) FM.sound.tap();
     };
     _snapToDock = snapTo;
@@ -843,6 +885,7 @@
       FM.sound.tap();
       mapType = mapType === 'street' ? 'satellite' : 'street';
       e.currentTarget.classList.toggle('active', mapType === 'satellite');
+      saveMapPrefs();
       applyGoogleTileLayer();
       FM.micro.toast(mapType === 'satellite' ? 'Google Vệ tinh' : 'Google Đường phố');
     });
@@ -898,10 +941,13 @@
         mapInst.on('contextmenu', (e) => {
           if (e?.latlng) addAtCoordinates(e.latlng.lat, e.latlng.lng);
         });
+        setTimeout(dismissTileSkeleton, 850);
       } catch (_) {
+        dismissTileSkeleton();
         renderOfflineFallback(initialGeo);
       }
     } else {
+      dismissTileSkeleton();
       renderOfflineFallback(initialGeo);
     }
   }
