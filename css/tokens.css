@@ -1,0 +1,97 @@
+/* =========================================================
+   FinMaster — Apple iOS 26 Liquid Glass Design System
+   Single Unified Theme (Light System Gray 6 & Dark OLED)
+   ========================================================= */
+:root {
+  /* Apple iOS 26 Light Frosted Canvas */
+  --bg:           #F2F2F7;
+  --bg-2:         #E5E5EA;
+  --bg-elev:      rgba(255, 255, 255, 0.90);
+  --surf:         rgba(255, 255, 255, 0.86);
+  --surf-2:       rgba(120, 120, 128, 0.11);
+  --surf-glass:   rgba(255, 255, 255, 0.72);
+  --border:       rgba(60, 60, 67, 0.09);
+  --border-hi:    rgba(255, 255, 255, 0.96);
+
+  /* SF Pro Ink Hierarchy */
+  --text:         #111114;
+  --text-2:       #48484E;
+  --text-3:       #8E8E93;
+
+  /* Apple iOS 26 Signature Accent (Vibrant Orange) */
+  --brand:        #FF6B00;
+  --brand-d:      #D95300;
+  --brand-l:      #FF8F33;
+  --brand-soft:   rgba(255, 107, 0, 0.14);
+  --brand-tint:   rgba(255, 107, 0, 0.11);
+  --brand-glow:   rgba(255, 107, 0, 0.28);
+
+  /* Apple iOS Semantic Colors */
+  --inc:          #248A3D;
+  --inc-bg:       rgba(52, 199, 89, 0.14);
+  --exp:          #FF3B30;
+  --exp-bg:       rgba(255, 59, 48, 0.13);
+  --warn:         #FF9500;
+  --warn-bg:      rgba(255, 149, 0, 0.14);
+  --info:         #007AFF;
+  --info-bg:      rgba(0, 122, 255, 0.13);
+  --violet:       #5856D6;
+  --violet-bg:    rgba(88, 86, 214, 0.13);
+
+  /* Apple Continuous Radii */
+  --r-xs:   8px;
+  --r-sm:   12px;
+  --r-md:   16px;
+  --r-lg:   22px;
+  --r-xl:   26px;
+  --r-full: 9999px;
+
+  /* Specular Glass Shadows */
+  --sh-xs:    0 1px 2px rgba(0, 0, 0, 0.04);
+  --sh-sm:    0 2px 10px rgba(0, 0, 0, 0.045), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --sh-md:    0 10px 28px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.035);
+  --sh-lg:    0 22px 48px rgba(0, 0, 0, 0.16);
+  --sh-glass: 0 12px 32px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+
+  /* Layout */
+  --hdr-h:  50px;
+  --nav-h:  62px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+
+  /* Apple Spring Physics */
+  --ease:     cubic-bezier(0.25, 1, 0.5, 1);
+  --spring:   cubic-bezier(0.32, 1.48, 0.58, 1);
+  --sheet-ms: 340ms;
+}
+
+/* Apple iOS 26 True OLED Dark Mode */
+[data-dark="1"] {
+  --bg:           #000000;
+  --bg-2:         #1C1C1E;
+  --bg-elev:      rgba(28, 28, 30, 0.90);
+  --surf:         rgba(28, 28, 30, 0.84);
+  --surf-2:       rgba(120, 120, 128, 0.22);
+  --surf-glass:   rgba(24, 24, 28, 0.74);
+  --border:       rgba(255, 255, 255, 0.11);
+  --border-hi:    rgba(255, 255, 255, 0.22);
+  --text:         #FFFFFF;
+  --text-2:       #AEAEB2;
+  --text-3:       #636366;
+  --brand:        #FF6B00;
+  --brand-d:      #E05A00;
+  --brand-l:      #FF9540;
+  --brand-soft:   rgba(255, 107, 0, 0.22);
+  --brand-tint:   rgba(255, 107, 0, 0.16);
+  --brand-glow:   rgba(255, 107, 0, 0.36);
+  --inc:          #30D158; --inc-bg: rgba(48, 209, 88, 0.16);
+  --exp:          #FF453A; --exp-bg: rgba(255, 69, 58, 0.16);
+  --warn:         #FF9F0A; --warn-bg: rgba(255, 159, 10, 0.16);
+  --info:         #0A84FF; --info-bg: rgba(10, 132, 255, 0.16);
+  --violet:       #7D7AFF; --violet-bg: rgba(125, 122, 255, 0.16);
+  --sh-xs:        0 1px 2px rgba(0, 0, 0, 0.35);
+  --sh-sm:        0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --sh-md:        0 12px 30px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --sh-lg:        0 24px 52px rgba(0, 0, 0, 0.68);
+  --sh-glass:     0 14px 36px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}

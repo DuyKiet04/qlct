@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="ios26" data-dark="0">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>FinMaster — Personal Finance Management</title>
+
+  <!-- PWA & iPhone Home Screen Meta -->
+  <meta name="theme-color" content="#F2F2F7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FinMaster">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
+
+  <!-- Font Awesome 6 & Leaflet CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+
+  <!-- FinMaster Pro Design System -->
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+
+  <!-- Core Libraries (with offline graceful fallback) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- FinMaster Core Modules -->
+  <script defer src="js/core/db.js"></script>
+  <script defer src="js/core/sound.js"></script>
+  <script defer src="js/core/image.js"></script>
+  <script defer src="js/core/receipt-ocr.js"></script>
+  <script defer src="js/core/state.js"></script>
+  <script defer src="js/core/backup.js"></script>
+  <script defer src="js/core/router.js"></script>
+
+  <!-- FinMaster UI Components -->
+  <script defer src="js/components/bottom-sheet.js"></script>
+  <script defer src="js/components/swipe-row.js"></script>
+  <script defer src="js/components/micro.js"></script>
+  <script defer src="js/components/charts.js"></script>
+  <script defer src="js/components/lockscreen.js"></script>
+  <script defer src="js/components/header-nav.js"></script>
+
+  <!-- FinMaster 12 Page Modules -->
+  <script defer src="js/pages/dashboard.js"></script>
+  <script defer src="js/pages/transactions.js"></script>
+  <script defer src="js/pages/add-transaction.js"></script>
+  <script defer src="js/pages/calendar.js"></script>
+  <script defer src="js/pages/stats.js"></script>
+  <script defer src="js/pages/budget.js"></script>
+  <script defer src="js/pages/wallets.js"></script>
+  <script defer src="js/pages/savings.js"></script>
+  <script defer src="js/pages/debts.js"></script>
+  <script defer src="js/pages/map.js"></script>
+  <script defer src="js/pages/journal.js"></script>
+  <script defer src="js/pages/settings.js"></script>
+
+  <!-- FinMaster App Bootstrap -->
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <div id="app-viewport">
+    <div id="app-shell">
+      <header id="app-header"></header>
+      <main id="main-content"></main>
+    </div>
+
+    <div id="bottom-nav-wrap"></div>
+    <div id="drawer-backdrop"></div>
+    <aside id="drawer-panel" aria-label="Tất cả trang"></aside>
+    <div id="ubs-root"></div>
+    <div id="toast-container"></div>
+    <canvas id="confetti-canvas"></canvas>
+    <div id="pin-root"></div>
+  </div>
+</body>
+</html>

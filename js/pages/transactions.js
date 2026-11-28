@@ -1,0 +1,689 @@
+/* =========================================================
+   02. Transactions Ledger & Category Detail / Edit Sheet
+   ========================================================= */
+(function (FM) {
+  const filter = {
+    view: 'timeline', // 'timeline' | 'list' | 'category'
+    search: '',
+    type: 'all',
+    month: '',
+    walletId: 'all',
+    minAmount: '',
+    maxAmount: ''
+  };
+
+  const CAT_PALETTES = [
+    { bg: '#FFE4E6', fg: '#E11D48', name: 'Đỏ' },
+    { bg: '#FEF3C7', fg: '#D97706', name: 'Vàng' },
+    { bg: '#D1FAE5', fg: '#059669', name: 'Xanh lá' },
+    { bg: '#DBEAFE', fg: '#2563EB', name: 'Xanh dương' },
+    { bg: '#EDE9FE', fg: '#7C3AED', name: 'Tím' },
+    { bg: '#CCFBF1', fg: '#0D9488', name: 'Ngọc' }
+  ];
+
+  const CAT_ICONS = [
+    'fa-utensils', 'fa-mug-hot', 'fa-motorcycle', 'fa-bag-shopping', 'fa-bolt', 'fa-heart-pulse',
+    'fa-film', 'fa-plane', 'fa-sack-dollar', 'fa-gift', 'fa-chart-line', 'fa-house',
+    'fa-dumbbell', 'fa-book', 'fa-gamepad', 'fa-car', 'fa-cart-shopping', 'fa-box-open'
+  ];
+
+  function renderRow(t) {
+    const cat = FM.util.getCategory(t.categoryId);
+    const wal = FM.util.getWallet(t.walletId);
+    const isInc = t.type === 'income';
+    const isTr = t.type === 'transfer';
+    const iconHtml = isTr ? '<i class="fa-solid fa-right-left"></i>' : FM.util.renderIcon(cat.emoji, cat.iconColor);
+    const bg = isTr ? 'var(--violet-bg)' : (cat.color || 'var(--surf-2)');
+    const title = t.note || (isTr ? `→ ${FM.util.getWallet(t.toWalletId).name}` : cat.name);
+    const sign = isInc ? '+' : isTr ? '' : '-';
+    const amtCls = isInc ? 'c-inc' : isTr ? 'c-1' : 'c-exp';
+
+    const contentHtml = `
+      <div class="ico-box" style="background:${bg}">${iconHtml}</div>
+      <div class="f1" style="min-width:0">
+        <div class="flex items-c g-4">
+          <span class="t-sm fw-7 ellipsis">${title}</span>
+          ${t.isWork ? '<span class="badge badge-info"><i class="fa-solid fa-briefcase"></i></span>' : ''}
+          ${t.imageId ? `<button type="button" class="badge badge-brand" data-txphoto="${t.id}" title="Xem toàn ảnh"><i class="fa-solid fa-image"></i></button>` : ''}
+        </div>
+        <div class="t-2xs c-3 ellipsis mt-2">
+          ${cat.name} · ${wal.name}${t.location ? ` · <i class="fa-solid fa-location-dot"></i> ${t.location}` : ''}
+        </div>
+      </div>
+      <div class="text-r" style="flex-shrink:0">
+        <div class="t-sm fw-8 num ${amtCls}">${sign}${FM.util.fmt(t.amount, true)}</div>
+        <div class="t-2xs c-3">${t.time || FM.util.fmtDateShort(t.date).slice(0, 5)}</div>
+      </div>
+    `;
+
+    return FM.swipeRow.render({
+      id: t.id,
+      type: 'tx',
+      contentHtml,
+      leftLabel: isTr ? 'Sửa chuyển ví' : `Sửa "${cat.name}"`
+    });
+  }
+
+  function getFiltered() {
+    let list = FM.store.filteredTransactionsByWallet(FM.state.transactions);
+    if (filter.type === 'work') list = list.filter((t) => !!t.isWork);
+    else if (filter.type !== 'all') list = list.filter((t) => t.type === filter.type);
+
+    if (filter.month) list = list.filter((t) => t.date && t.date.startsWith(filter.month));
+    if (filter.walletId !== 'all') list = list.filter((t) => Number(t.walletId) === Number(filter.walletId));
+    if (filter.minAmount) list = list.filter((t) => t.amount >= Number(filter.minAmount));
+    if (filter.maxAmount) list = list.filter((t) => t.amount <= Number(filter.maxAmount));
+    if (filter.search.trim()) {
+      const q = filter.search.trim().toLowerCase();
+      list = list.filter((t) => {
+        const cat = FM.util.getCategory(t.categoryId).name.toLowerCase();
+        return (t.note || '').toLowerCase().includes(q) || (t.location || '').toLowerCase().includes(q) || cat.includes(q);
+      });
+    }
+    return list;
+  }
+
+  function formatDayTitle(iso) {
+    const today = FM.util.todayISO();
+    const yest = new Date(Date.now() - 86400000);
+    const yestISO = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, '0')}-${String(yest.getDate()).padStart(2, '0')}`;
+    if (iso === today) return 'Hôm nay';
+    if (iso === yestISO) return 'Hôm qua';
+    return FM.util.fmtDateShort(iso);
+  }
+
+  function render() {
+    const list = getFiltered();
+    const totalIn = list.filter((t) => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+    const totalOut = list.filter((t) => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+    const net = totalIn - totalOut;
+    const sumAbs = totalIn + totalOut;
+    const incPct = sumAbs > 0 ? Math.round((totalIn / sumAbs) * 100) : 50;
+    const expPct = sumAbs > 0 ? 100 - incPct : 50;
+
+    const grouped = {};
+    list.forEach((t) => {
+      const d = t.date || FM.util.todayISO();
+      if (!grouped[d]) grouped[d] = [];
+      grouped[d].push(t);
+    });
+    const dates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+
+    const catSummary = {};
+    list.forEach((t) => {
+      if (t.type === 'transfer') return;
+      if (!catSummary[t.categoryId]) catSummary[t.categoryId] = { count: 0, total: 0, type: t.type };
+      catSummary[t.categoryId].count++;
+      catSummary[t.categoryId].total += t.amount;
+    });
+    const sortedCatGroups = Object.entries(catSummary).sort((a, b) => b[1].total - a[1].total);
+
+    const activeFilters = [filter.month, filter.walletId !== 'all', filter.minAmount, filter.maxAmount].filter(Boolean).length;
+    const curYM = FM.util.todayISO().slice(0, 7);
+
+    return `
+      <div class="flex col g-8">
+        <!-- Redesigned Ledger Top Card -->
+        <div class="tx-ledger-card flex col g-8">
+          <div class="flex items-c g-6">
+            <div class="search-bar f1" style="background:var(--surf-2);border-color:transparent;">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="search" id="tx-search-inp" placeholder="Tìm..." value="${filter.search}">
+              ${filter.search ? `<button type="button" id="tx-search-clr" class="t-xs c-3"><i class="fa-solid fa-circle-xmark"></i></button>` : ''}
+            </div>
+            <button class="pill ${activeFilters ? 'active' : ''}" id="tx-filter-btn">
+              <i class="fa-solid fa-sliders"></i>${activeFilters ? ` ${activeFilters}` : ''}
+            </button>
+          </div>
+
+          <!-- 3-Mode Segmented Control -->
+          <div class="tx-seg-ctrl">
+            <button type="button" class="tx-seg-btn ${filter.view === 'timeline' ? 'active' : ''}" data-txview="timeline">
+              <i class="fa-solid fa-timeline"></i> Timeline
+            </button>
+            <button type="button" class="tx-seg-btn ${filter.view === 'list' ? 'active' : ''}" data-txview="list">
+              <i class="fa-solid fa-list-ul"></i> Danh sách
+            </button>
+            <button type="button" class="tx-seg-btn ${filter.view === 'category' ? 'active' : ''}" data-txview="category">
+              <i class="fa-solid fa-tags"></i> Danh mục
+            </button>
+          </div>
+
+          <!-- Cashflow Ratio Strip -->
+          <div class="grid-3 items-c">
+            <div>
+              <div class="t-2xs c-3"><span style="color:var(--inc)">●</span> Thu</div>
+              <div class="t-sm fw-8 num c-inc">+${FM.util.fmtShort(totalIn, true)}</div>
+            </div>
+            <div class="text-c">
+              <div class="t-2xs c-3"><span style="color:var(--exp)">●</span> Chi</div>
+              <div class="t-sm fw-8 num c-exp">-${FM.util.fmtShort(totalOut, true)}</div>
+            </div>
+            <div class="text-r">
+              <div class="t-2xs c-3">Ròng (${list.length} GD)</div>
+              <div class="t-sm fw-8 num ${net >= 0 ? 'c-inc' : 'c-exp'}">${net >= 0 ? '+' : ''}${FM.util.fmtShort(net, true)}</div>
+            </div>
+          </div>
+          <div class="tx-ratio-bar">
+            <div style="width:${incPct}%;background:var(--inc);border-radius:4px;"></div>
+            <div style="width:${expPct}%;background:var(--exp);border-radius:4px;"></div>
+          </div>
+        </div>
+
+        <!-- Quick Filter Chips -->
+        <div class="scroll-x g-4">
+          <button class="pill ${filter.month === curYM ? 'active' : ''}" id="tx-curmonth-chip">
+            <i class="fa-regular fa-calendar"></i> Tháng này
+          </button>
+          ${[
+            ['all', 'Tất cả'],
+            ['expense', 'Chi'],
+            ['income', 'Thu'],
+            ['work', 'Đi làm'],
+            ['transfer', 'Chuyển ví']
+          ].map(([k, lbl]) => `<button class="pill ${filter.type === k ? 'active' : ''}" data-ftype="${k}">${lbl}</button>`).join('')}
+        </div>
+
+        <!-- Feed Container -->
+        <div id="tx-list-container">
+          ${list.length === 0 ? `
+            <div class="card empty-box">
+              <div class="empty-ico"><i class="fa-solid fa-receipt"></i></div>
+              <div class="t-sm fw-7">Chưa có giao dịch phù hợp</div>
+              <div class="t-2xs c-3 mt-4">Nhấn dấu + trên thanh điều hướng để thêm mới</div>
+            </div>
+          ` : filter.view === 'category' ? `
+            <div class="flex col g-6">
+              ${sortedCatGroups.map(([cid, info]) => {
+                const c = FM.util.getCategory(cid);
+                const share = info.type === 'expense' && totalOut > 0 ? Math.round((info.total / totalOut) * 100) : 0;
+                return `
+                  <button type="button" class="tx-cat-group-card" data-opencat="${c.id}">
+                    <div class="ico-box" style="background:${c.color}">${FM.util.renderIcon(c.emoji, c.iconColor)}</div>
+                    <div class="f1" style="text-align:left;min-width:0">
+                      <div class="flex items-c g-6">
+                        <span class="t-sm fw-7 ellipsis">${c.name}</span>
+                        ${c.isWork ? '<span class="badge badge-info">Đi làm</span>' : ''}
+                      </div>
+                      <div class="t-2xs c-3 mt-2">${info.count} giao dịch ${share ? `· ${share}% tổng chi` : ''}</div>
+                    </div>
+                    <div class="text-r">
+                      <div class="t-sm fw-8 num ${info.type === 'income' ? 'c-inc' : 'c-exp'}">${info.type === 'income' ? '+' : '-'}${FM.util.fmt(info.total, true)}</div>
+                      <div class="t-2xs c-3">Chi tiết ›</div>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : filter.view === 'timeline' ? `
+            <div class="timeline-rail flex col g-8">
+              ${dates.map((d) => {
+                const items = grouped[d];
+                const dOut = items.filter((t) => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+                const dIn = items.filter((t) => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+                return `
+                  <div>
+                    <div class="tx-day-bar">
+                      <span class="tx-day-pill"><i class="fa-regular fa-calendar"></i> ${formatDayTitle(d)}</span>
+                      <span class="num">
+                        ${dIn ? `<span class="c-inc">+${FM.util.fmtShort(dIn, true)}</span> ` : ''}
+                        ${dOut ? `<span class="c-exp">-${FM.util.fmtShort(dOut, true)}</span>` : ''}
+                      </span>
+                    </div>
+                    <div>${items.map(renderRow).join('')}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div>${list.map(renderRow).join('')}</div>
+          `}
+        </div>
+      </div>
+    `;
+  }
+
+  function mount() {
+    const searchInp = document.getElementById('tx-search-inp');
+    searchInp?.addEventListener('input', (e) => {
+      filter.search = e.target.value;
+      FM.router.refresh();
+      const restored = document.getElementById('tx-search-inp');
+      if (restored) {
+        restored.focus();
+        restored.setSelectionRange(restored.value.length, restored.value.length);
+      }
+    });
+
+    document.getElementById('tx-search-clr')?.addEventListener('click', () => {
+      FM.sound.tap();
+      filter.search = '';
+      FM.router.refresh();
+    });
+
+    document.querySelectorAll('[data-txview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        FM.sound.tap();
+        filter.view = btn.dataset.txview;
+        FM.router.refresh();
+      });
+    });
+
+    document.getElementById('tx-curmonth-chip')?.addEventListener('click', () => {
+      FM.sound.tap();
+      const curYM = FM.util.todayISO().slice(0, 7);
+      filter.month = filter.month === curYM ? '' : curYM;
+      FM.router.refresh();
+    });
+
+    document.querySelectorAll('[data-ftype]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        FM.sound.tap();
+        filter.type = btn.dataset.ftype;
+        FM.router.refresh();
+      });
+    });
+
+    document.getElementById('tx-filter-btn')?.addEventListener('click', () => {
+      FM.sound.tap();
+      openFilterSheet();
+    });
+
+    document.querySelectorAll('[data-opencat]').forEach((card) => {
+      card.addEventListener('click', () => {
+        FM.sound.tap();
+        openCategoryDetail(Number(card.dataset.opencat));
+      });
+    });
+
+    FM.swipeRow.bindAll(document.getElementById('tx-list-container'), {
+      onTap: (id) => { FM.sound.tap(); openDetail(id); },
+      onEdit: (id) => FM.pages.addTransaction.open({ editId: id }),
+      onEditCategory: (id) => openCategoryForTx(id),
+      onDelete: async (id) => {
+        await FM.store.deleteTransaction(id);
+        FM.micro.toast('Đã xóa giao dịch');
+        FM.router.refresh();
+      }
+    });
+  }
+
+  function openFilterSheet() {
+    const html = `
+      <div class="flex items-c just-b mb-4">
+        <label class="field-lbl" style="margin:0">Tháng</label>
+        <button type="button" class="btn btn-xs btn-soft" id="flt-reset"><i class="fa-solid fa-rotate-left"></i> Đặt lại</button>
+      </div>
+      <div class="field"><input type="month" class="input" id="flt-month" value="${filter.month}"></div>
+      <div class="field">
+        <label class="field-lbl">Ví tiền</label>
+        <select class="input" id="flt-wallet">
+          <option value="all">Tất cả ví</option>
+          ${FM.state.wallets.map((w) => `<option value="${w.id}" ${String(filter.walletId) === String(w.id) ? 'selected' : ''}>${w.name}</option>`).join('')}
+        </select>
+      </div>
+      <div class="grid-2 field" style="margin-bottom:0">
+        <div><label class="field-lbl">Từ (₫)</label><input type="number" class="input" id="flt-min" value="${filter.minAmount}"></div>
+        <div><label class="field-lbl">Đến (₫)</label><input type="number" class="input" id="flt-max" value="${filter.maxAmount}"></div>
+      </div>
+    `;
+    FM.sheet.open({
+      title: 'Bộ lọc',
+      mode: 'compact',
+      html,
+      footerHtml: FM.micro.biSliderHTML({ cancelLabel: 'Hủy', confirmLabel: 'Lọc' }),
+      onMount: (body, footer) => {
+        body.querySelector('#flt-reset').addEventListener('click', () => {
+          filter.type = 'all'; filter.month = ''; filter.walletId = 'all'; filter.minAmount = ''; filter.maxAmount = '';
+          FM.sound.tap(); FM.sheet.close(); FM.router.refresh();
+        });
+        FM.micro.bindBiSlider(footer.querySelector('[data-bislider]'), {
+          onCancel: () => { FM.sound.tap(); FM.sheet.close(); },
+          onConfirm: () => {
+            filter.month = body.querySelector('#flt-month').value;
+            filter.walletId = body.querySelector('#flt-wallet').value;
+            filter.minAmount = body.querySelector('#flt-min').value;
+            filter.maxAmount = body.querySelector('#flt-max').value;
+            FM.sound.tap(); FM.sheet.close(); FM.router.refresh();
+          }
+        });
+      }
+    });
+  }
+
+  function openPhotoForTx(id) {
+    const t = FM.state.transactions.find((x) => x.id === Number(id));
+    if (!t || !t.imageId) return;
+    const src = FM.state.imagesMap[t.imageId];
+    if (src) FM.micro.openPhotoShowcase({ src, tx: t });
+  }
+
+  /* ── Clean Apple-Receipt Transaction Detail Sheet ── */
+  function openDetail(id) {
+    const t = FM.state.transactions.find((x) => x.id === Number(id));
+    if (!t) return;
+    const cat = FM.util.getCategory(t.categoryId);
+    const wal = FM.util.getWallet(t.walletId);
+    const imgSrc = t.imageId ? FM.state.imagesMap[t.imageId] : null;
+    const isInc = t.type === 'income';
+    const isTr = t.type === 'transfer';
+
+    const html = `
+      <div class="cat-hero-box mb-10">
+        <div class="cat-hero-ico" style="background:${isTr ? 'var(--violet-bg)' : cat.color}">
+          ${isTr ? '<i class="fa-solid fa-right-left" style="color:var(--violet)"></i>' : FM.util.renderIcon(cat.emoji, cat.iconColor)}
+        </div>
+        <div class="f1" style="min-width:0">
+          <div class="t-xs c-3">${isInc ? 'Thu nhập' : isTr ? 'Chuyển ví' : 'Chi tiêu'} · ${FM.util.fmtDateShort(t.date)}</div>
+          <div class="t-xl fw-8 num ${isInc ? 'c-inc' : isTr ? '' : 'c-exp'}">${isInc ? '+' : isTr ? '' : '-'}${FM.util.fmt(t.amount)}</div>
+          ${t.note ? `<div class="t-xs c-2 ellipsis">${t.note}</div>` : ''}
+        </div>
+      </div>
+
+      <div class="detail-table mb-10">
+        ${!isTr ? `
+          <button type="button" class="detail-row w-full" id="txd-cat-btn">
+            <span class="c-3">Danh mục</span>
+            <span class="fw-7 flex items-c g-6">${FM.util.renderIcon(cat.emoji, cat.iconColor)} ${cat.name} <i class="fa-solid fa-chevron-right t-2xs c-3"></i></span>
+          </button>
+        ` : ''}
+        <div class="detail-row"><span class="c-3">Ví nguồn</span><span class="fw-7">${wal.name}</span></div>
+        ${isTr && t.toWalletId ? `<div class="detail-row"><span class="c-3">Ví nhận</span><span class="fw-7">${FM.util.getWallet(t.toWalletId).name}</span></div>` : ''}
+        <div class="detail-row"><span class="c-3">Thời gian</span><span class="fw-7">${FM.util.fmtDateShort(t.date)} · ${t.time || '—'}</span></div>
+        ${t.location ? `<div class="detail-row"><span class="c-3">Địa điểm</span><span class="fw-7"><i class="fa-solid fa-location-dot c-exp"></i> ${t.location}</span></div>` : ''}
+        ${t.isWork ? `<div class="detail-row"><span class="c-3">Nhãn</span><span class="badge badge-info">🏢 Đi làm</span></div>` : ''}
+      </div>
+
+      ${imgSrc ? `
+        <button type="button" class="txd-photo-wrap" id="txd-photo-btn">
+          <img src="${imgSrc}" alt="Hóa đơn" class="thumb-preview">
+          <span class="txd-photo-badge"><i class="fa-solid fa-expand"></i> Xem toàn ảnh &amp; Vị trí</span>
+        </button>
+      ` : ''}
+    `;
+
+    const footerHtml = `
+      <div class="flex g-8">
+        <button class="btn btn-danger f1" id="txd-del"><i class="fa-solid fa-trash"></i> Xóa</button>
+        <button class="btn btn-primary f1" id="txd-edit"><i class="fa-solid fa-pen"></i> Sửa</button>
+      </div>
+    `;
+
+    FM.sheet.open({
+      title: 'Chi tiết',
+      mode: 'compact',
+      html,
+      footerHtml,
+      onMount: (body, footer) => {
+        body.querySelector('#txd-photo-btn')?.addEventListener('click', () => {
+          FM.sound.tap();
+          FM.micro.openPhotoShowcase({ src: imgSrc, tx: t });
+        });
+        body.querySelector('#txd-cat-btn')?.addEventListener('click', () => {
+          FM.sound.tap();
+          FM.sheet.close();
+          openCategoryDetail(cat.id, { txId: t.id });
+        });
+        footer.querySelector('#txd-del').addEventListener('click', async () => {
+          FM.sound.del();
+          await FM.store.deleteTransaction(t.id);
+          FM.sheet.close();
+          FM.micro.toast('Đã xóa');
+          FM.router.refresh();
+        });
+        footer.querySelector('#txd-edit').addEventListener('click', () => {
+          FM.sound.tap();
+          FM.sheet.close();
+          FM.pages.addTransaction.open({ editId: t.id });
+        });
+      }
+    });
+  }
+
+  /* ── Redesigned Compact Category Detail & Editor Sheet ── */
+  function openCategoryForTx(txId) {
+    const t = FM.state.transactions.find((x) => x.id === Number(txId));
+    if (!t) return;
+    if (t.type === 'transfer') {
+      FM.pages.addTransaction.open({ editId: t.id });
+      return;
+    }
+    openCategoryDetail(t.categoryId, { txId: t.id });
+  }
+
+  function openCategoryDetail(catId, opts = {}) {
+    const isCreate = catId === null;
+    const tx = opts.txId ? FM.state.transactions.find((x) => x.id === Number(opts.txId)) : null;
+    const original = isCreate
+      ? { name: '', type: opts.defaultType || 'expense', emoji: 'fa-utensils', color: '#FFE4E6', iconColor: '#E11D48', isWork: false }
+      : FM.util.getCategory(catId);
+
+    const draft = { ...original };
+    let activeTab = 'edit'; // 'edit' | 'swap' (when opened from tx)
+
+    const curYM = FM.util.todayISO().slice(0, 7);
+    const catTxs = isCreate ? [] : FM.state.transactions.filter((t) => Number(t.categoryId) === Number(catId) && t.type !== 'transfer');
+    const monthSum = catTxs.filter((t) => t.date && t.date.startsWith(curYM)).reduce((a, b) => a + b.amount, 0);
+
+    const renderBody = () => {
+      const sameTypeCats = tx ? FM.state.categories.filter((c) => c.type === tx.type) : [];
+      return `
+        <!-- Compact Category Hero -->
+        <div class="cat-hero-box mb-10">
+          <div class="cat-hero-ico" style="background:${draft.color}">
+            ${FM.util.renderIcon(draft.emoji, draft.iconColor)}
+          </div>
+          <div class="f1" style="min-width:0">
+            <div class="flex items-c g-6">
+              <span class="t-md fw-8 ellipsis">${draft.name || 'Danh mục mới'}</span>
+              <span class="badge ${draft.type === 'income' ? 'badge-inc' : 'badge-exp'}">${draft.type === 'income' ? 'Thu' : 'Chi'}</span>
+              ${draft.isWork ? '<span class="badge badge-info">Làm</span>' : ''}
+            </div>
+            <div class="t-2xs c-3 mt-2 num">
+              ${isCreate ? 'Tên, màu & icon' : `${catTxs.length} GD · ${FM.util.fmtShort(monthSum, true)}`}
+            </div>
+          </div>
+          ${!isCreate && FM.state.categories.length > 2 ? `<button type="button" class="hdr-icon-btn" id="cd-del" style="color:var(--exp);background:var(--exp-bg);" title="Xóa"><i class="fa-solid fa-trash"></i></button>` : ''}
+        </div>
+
+        ${tx ? `
+          <div class="tx-seg-ctrl mb-10" style="grid-template-columns:1fr 1fr;">
+            <button type="button" class="tx-seg-btn ${activeTab === 'edit' ? 'active' : ''}" data-cdtab="edit">
+              <i class="fa-solid fa-pen-to-square"></i> Sửa DM
+            </button>
+            <button type="button" class="tx-seg-btn ${activeTab === 'swap' ? 'active' : ''}" data-cdtab="swap">
+              <i class="fa-solid fa-shuffle"></i> Đổi DM
+            </button>
+          </div>
+        ` : ''}
+
+        ${activeTab === 'swap' && tx ? `
+          <div class="t-2xs c-3 mb-6">${tx.note || original.name} · ${FM.util.fmt(tx.amount)}</div>
+          <div class="grid-3 g-6">
+            ${sameTypeCats.map((c) => `
+              <button type="button" class="card flex col items-c g-4 card-tap" style="${c.id === tx.categoryId ? 'border-color:var(--brand);background:var(--brand-tint)' : ''};padding:9px 5px;" data-swapcat="${c.id}">
+                <div class="ico-box ico-box-sm" style="background:${c.color}">${FM.util.renderIcon(c.emoji, c.iconColor)}</div>
+                <span class="t-2xs fw-7 ellipsis w-full text-c">${c.name}</span>
+              </button>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="card mb-10">
+            <div class="grid-2 field">
+              <div>
+                <label class="field-lbl">Tên</label>
+                <input type="text" class="input" id="cd-name" value="${draft.name}" placeholder="Ăn sáng...">
+              </div>
+              <div>
+                <label class="field-lbl">Loại</label>
+                <select class="input" id="cd-type">
+                  <option value="expense" ${draft.type === 'expense' ? 'selected' : ''}>Chi tiêu</option>
+                  <option value="income" ${draft.type === 'income' ? 'selected' : ''}>Thu nhập</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex items-c just-b mb-8" style="padding:6px 2px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+              <div class="t-xs fw-7"><i class="fa-solid fa-briefcase c-info"></i> Đi làm</div>
+              <button type="button" class="switch ${draft.isWork ? 'on' : ''}" id="cd-work-sw"></button>
+            </div>
+
+            <div class="field">
+              <label class="field-lbl">Màu</label>
+              <div class="flex items-c g-8">
+                ${CAT_PALETTES.map((p, idx) => `
+                  <button type="button" class="cat-color-dot ${draft.color === p.bg ? 'active' : ''}" data-cpal="${idx}" style="background:${p.bg};color:${p.fg};">
+                    ${draft.color === p.bg ? '<i class="fa-solid fa-check"></i>' : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="field" style="margin-bottom:0;">
+              <label class="field-lbl">Icon</label>
+              <div class="cat-ico-grid">
+                ${CAT_ICONS.map((ic) => `
+                  <button type="button" class="cat-ico-cell ${draft.emoji === ic ? 'active' : ''}" data-cico="${ic}">
+                    <i class="fa-solid ${ic}"></i>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          ${!isCreate && catTxs.length ? `
+            <div class="detail-table">
+              <div class="detail-row" style="background:var(--surf-2);font-size:10px;font-weight:700;color:var(--text-3);">
+                <span>Gần đây</span>
+                <span>${catTxs.length} GD</span>
+              </div>
+              ${catTxs.slice(0, 3).map((item) => `
+                <div class="detail-row">
+                  <span class="ellipsis">${item.note || draft.name} <span class="c-3">· ${FM.util.fmtDateShort(item.date).slice(0, 5)}</span></span>
+                  <span class="fw-7 num ${item.type === 'income' ? 'c-inc' : 'c-exp'}">${item.type === 'income' ? '+' : '-'}${FM.util.fmtShort(item.amount)}</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        `}
+      `;
+    };
+
+    FM.sheet.open({
+      title: isCreate ? 'Thêm danh mục' : 'Danh mục',
+      mode: 'compact',
+      html: renderBody(),
+      footerHtml: FM.micro.biSliderHTML({ cancelLabel: 'Hủy', confirmLabel: isCreate ? 'Tạo' : 'Lưu' }),
+      onMount: (body, footer) => {
+        const syncFooter = () => {
+          if (footer) footer.style.display = (tx && activeTab === 'swap') ? 'none' : '';
+        };
+        const bind = () => {
+          syncFooter();
+          body.querySelectorAll('[data-cdtab]').forEach((b) => {
+            b.addEventListener('click', () => {
+              FM.sound.tap();
+              activeTab = b.dataset.cdtab;
+              body.innerHTML = renderBody();
+              bind();
+            });
+          });
+
+          body.querySelectorAll('[data-swapcat]').forEach((b) => {
+            b.addEventListener('click', async () => {
+              const newCatId = Number(b.dataset.swapcat);
+              await FM.store.saveTransaction({ categoryId: newCatId }, tx.id);
+              FM.sound.success();
+              FM.sheet.close();
+              FM.micro.toast(`Đổi → ${FM.util.getCategory(newCatId).name}`);
+              FM.router.refresh();
+            });
+          });
+
+          body.querySelector('#cd-name')?.addEventListener('input', (e) => { draft.name = e.target.value; });
+          body.querySelector('#cd-type')?.addEventListener('change', (e) => { draft.type = e.target.value; });
+          body.querySelector('#cd-work-sw')?.addEventListener('click', () => {
+            FM.sound.tap();
+            draft.isWork = !draft.isWork;
+            body.innerHTML = renderBody();
+            bind();
+          });
+
+          body.querySelectorAll('[data-cpal]').forEach((b) => {
+            b.addEventListener('click', () => {
+              FM.sound.tap();
+              const p = CAT_PALETTES[Number(b.dataset.cpal)];
+              draft.color = p.bg;
+              draft.iconColor = p.fg;
+              body.innerHTML = renderBody();
+              bind();
+            });
+          });
+
+          body.querySelectorAll('[data-cico]').forEach((b) => {
+            b.addEventListener('click', () => {
+              FM.sound.tap();
+              draft.emoji = b.dataset.cico;
+              body.innerHTML = renderBody();
+              bind();
+            });
+          });
+
+          body.querySelector('#cd-del')?.addEventListener('click', async () => {
+            if (!confirm(`Xóa danh mục "${original.name}"?`)) return;
+            await FM.db.remove('categories', Number(catId));
+            await FM.store.reloadAll();
+            FM.sound.del();
+            FM.sheet.close();
+            FM.micro.toast('Đã xóa danh mục');
+            FM.router.refresh();
+          });
+        };
+
+        FM.micro.bindBiSlider(footer.querySelector('[data-bislider]'), {
+          onCancel: () => { FM.sound.tap(); FM.sheet.close(); },
+          onConfirm: async () => {
+            const name = (draft.name || '').trim();
+            if (!name) {
+              FM.sound.error();
+              FM.micro.toast('Nhập tên danh mục');
+              return false;
+            }
+            const rec = {
+              name,
+              type: draft.type,
+              emoji: draft.emoji,
+              color: draft.color,
+              iconColor: draft.iconColor,
+              isWork: !!draft.isWork
+            };
+            if (isCreate) {
+              await FM.db.add('categories', rec);
+            } else {
+              rec.id = Number(catId);
+              await FM.db.put('categories', rec);
+            }
+            await FM.store.reloadAll();
+            FM.sound.success();
+            FM.sheet.close();
+            FM.micro.toast(isCreate ? 'Đã thêm danh mục' : `Đã lưu "${name}"`);
+            FM.router.refresh();
+          }
+        });
+        bind();
+      }
+    });
+  }
+
+  function openAddSheet() {
+    const opts = {};
+    if (filter.type === 'income' || filter.type === 'transfer' || filter.type === 'expense') {
+      opts.type = filter.type;
+    } else if (filter.type === 'work') {
+      opts.isWork = true;
+    }
+    FM.pages.addTransaction.open(opts);
+  }
+
+  FM.pages.transactions = { render, mount, renderRow, openDetail, openPhotoForTx, openCategoryDetail, openCategoryForTx, openAddSheet };
+})(window.FM = window.FM || {});

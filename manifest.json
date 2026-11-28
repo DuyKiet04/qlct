@@ -1,0 +1,19 @@
+{
+  "name": "FinMaster — Personal Finance Management",
+  "short_name": "FinMaster",
+  "description": "Personal Finance Management Offline-first PWA: Ví tiền, Ngân sách, Tiết kiệm, Khoản nợ, Google Maps chi tiêu & Nhật ký",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F2F7",
+  "theme_color": "#FF6B00",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
