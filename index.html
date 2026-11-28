@@ -40,6 +40,35 @@
         var m = document.querySelector('meta[name="theme-color"]');
         if (m) m.setAttribute('content', mc);
       } catch (_) {}
+
+      window.__fmSyncViewportHeight = function () {
+        try {
+          var standalone = (window.navigator.standalone === true) ||
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+          var vvH = (window.visualViewport && window.visualViewport.height) ? Math.round(window.visualViewport.height) : 0;
+          var winH = window.innerHeight || document.documentElement.clientHeight || vvH || 0;
+          var actTag = document.activeElement && document.activeElement.tagName;
+          var kbOpen = actTag === 'INPUT' || actTag === 'TEXTAREA' || actTag === 'SELECT';
+          var targetH = winH;
+
+          if (standalone && window.screen) {
+            var isPortrait = (window.innerWidth || 0) <= (winH || window.screen.height || 0);
+            var scrH = isPortrait
+              ? Math.max(window.screen.height || 0, window.screen.width || 0)
+              : Math.min(window.screen.height || 0, window.screen.width || 0);
+            if (scrH > targetH && (scrH - targetH) <= 120) {
+              targetH = scrH;
+            }
+          } else if (!kbOpen && vvH > targetH) {
+            targetH = vvH;
+          }
+
+          if (targetH > 200) {
+            document.documentElement.style.setProperty('--app-h', targetH + 'px');
+          }
+        } catch (_) {}
+      };
+      window.__fmSyncViewportHeight();
     })();
   </script>
 

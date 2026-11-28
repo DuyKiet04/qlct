@@ -40,14 +40,17 @@
 
       setInterval(() => FM.nav.updateHeader(), 30000);
 
-      // Keep iPhone Safari / PWA viewport pinned cleanly (prevent bottom gap drift after inputs/keyboard)
+      // Keep iPhone Safari / Standalone PWA pinned full height & prevent bottom gap drift
       const resetSafariScroll = () => {
         try {
+          window.__fmSyncViewportHeight?.();
           if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
           document.documentElement.scrollTop = 0;
           document.body.scrollTop = 0;
         } catch (_) {}
       };
+      resetSafariScroll();
+      window.addEventListener('resize', resetSafariScroll);
       window.addEventListener('blur', () => setTimeout(resetSafariScroll, 60), true);
       window.addEventListener('focusout', () => setTimeout(resetSafariScroll, 80), true);
       window.addEventListener('pageshow', resetSafariScroll);

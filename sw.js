@@ -1,5 +1,5 @@
-const APP_VERSION = '2.7.0';
-const CACHE_NAME = 'finmaster-ultra-v27';
+const APP_VERSION = '2.8.0';
+const CACHE_NAME = 'finmaster-ultra-v28';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -83,16 +83,19 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin === location.origin) {
+    // Same-origin app shell & styles: Network-first with fast 1.4s cache fallback for instant updates + reliable offline
     event.respondWith(
       caches.match(event.request).then((cached) => {
-        const net = fetch(event.request).then((res) => {
+        const net = fetch(event.request, { cache: 'no-cache' }).then((res) => {
           if (res && res.status === 200) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
           }
           return res;
-        }).catch(() => cached);
-        return cached || net;
+        });
+        if (!cached) return net.catch(() => cached);
+        const timerFallback = new Promise((resolve) => setTimeout(() => resolve(cached), 1400));
+        return Promise.race([net.catch(() => cached), timerFallback]);
       })
     );
   } else {
