@@ -40,7 +40,7 @@
 
       setInterval(() => FM.nav.updateHeader(), 30000);
 
-      // Keep iPhone Safari viewport pinned cleanly (prevent bottom gap drift after inputs/keyboard)
+      // Keep iPhone Safari / PWA viewport pinned cleanly (prevent bottom gap drift after inputs/keyboard)
       const resetSafariScroll = () => {
         try {
           if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
@@ -49,12 +49,18 @@
         } catch (_) {}
       };
       window.addEventListener('blur', () => setTimeout(resetSafariScroll, 60), true);
+      window.addEventListener('focusout', () => setTimeout(resetSafariScroll, 80), true);
+      window.addEventListener('pageshow', resetSafariScroll);
+      window.addEventListener('orientationchange', () => setTimeout(resetSafariScroll, 120));
       window.visualViewport?.addEventListener('resize', resetSafariScroll);
+      window.visualViewport?.addEventListener('scroll', resetSafariScroll);
       window.addEventListener('pagehide', () => FM.store?.savePrefs?.({}));
 
-      // Register Service Worker for Offline-first PWA when served over HTTP/HTTPS
-      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      // Initialize PWA Auto-Updater & Service Worker update listener
+      if (FM.updater?.init) {
+        FM.updater.init();
+      } else if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
       }
     } catch (err) {
       console.error('FinMaster boot error:', err);

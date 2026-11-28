@@ -1012,3 +1012,46 @@ input[type="month"]::-webkit-date-and-time-value {
   .sk::after { animation-duration: 2.8s; opacity: 0.45; }
   .sk-reveal, .sk-page { animation: none; }
 }
+
+/* ── PWA Auto-Update Liquid Glass Floating Banner ── */
+.fm-upd-banner {
+  position: absolute;
+  top: calc(var(--safe-t) + var(--hdr-h) + 8px);
+  left: 12px;
+  right: 12px;
+  z-index: 215;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: var(--r-lg);
+  background: var(--surf-glass);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  border: 1px solid var(--border-hi);
+  box-shadow: var(--sh-lg), 0 0 18px var(--brand-glow);
+  animation: updDropIn 0.34s var(--spring) both;
+}
+.fm-upd-banner.is-hiding {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.97);
+  transition: opacity 0.22s var(--ease), transform 0.22s var(--ease);
+  pointer-events: none;
+}
+@keyframes updDropIn {
+  from { opacity: 0; transform: translateY(-14px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fm-upd-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--brand);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px var(--brand-glow);
+}

@@ -1,4 +1,5 @@
-const CACHE_NAME = 'finmaster-ultra-v26';
+const APP_VERSION = '2.7.0';
+const CACHE_NAME = 'finmaster-ultra-v27';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -20,6 +21,7 @@ const CORE_ASSETS = [
   './js/components/swipe-row.js',
   './js/components/micro.js',
   './js/components/skeleton.js',
+  './js/components/updater.js',
   './js/components/charts.js',
   './js/components/lockscreen.js',
   './js/components/header-nav.js',
@@ -39,8 +41,11 @@ const CORE_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
+  const isFreshInstall = !self.registration?.active;
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => {
+      if (isFreshInstall) return self.skipWaiting();
+    })
   );
 });
 
@@ -48,8 +53,30 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    ).then(() => self.clients.claim()).then(async () => {
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      list.forEach((client) => {
+        client.postMessage({ type: 'SW_ACTIVATED', version: APP_VERSION, cacheName: CACHE_NAME });
+      });
+    })
   );
+});
+
+self.addEventListener('message', (event) => {
+  const data = event?.data;
+  if (!data) return;
+  if (data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
+  if (data.type === 'GET_VERSION') {
+    const payload = { type: 'SW_VERSION', version: APP_VERSION, cacheName: CACHE_NAME };
+    if (event.ports && event.ports[0]) {
+      event.ports[0].postMessage(payload);
+    } else if (event.source && event.source.postMessage) {
+      event.source.postMessage(payload);
+    }
+  }
 });
 
 self.addEventListener('fetch', (event) => {

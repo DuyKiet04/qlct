@@ -149,6 +149,23 @@
             <button class="btn btn-danger btn-full btn-xs mt-8" id="wipe-all-btn"><i class="fa-solid fa-trash"></i> Xóa tất cả dữ liệu</button>
           </div>
         </div>
+
+        <!-- Group 4: Phiên bản & Tự động cập nhật -->
+        <div>
+          <div class="field-lbl" style="padding-left:4px;">Phiên bản & Cập nhật</div>
+          <div class="set-group" style="margin-bottom:0;">
+            <button type="button" class="set-row" id="set-check-upd-btn">
+              <div class="ico-box ico-box-sm" style="background:var(--brand-tint);color:var(--brand)"><i class="fa-solid fa-rotate"></i></div>
+              <div class="f1" style="min-width:0">
+                <div class="t-sm fw-6">Kiểm tra cập nhật</div>
+                <div class="t-2xs c-3">Tự động thông báo khi có bản mới</div>
+              </div>
+              <span class="badge ${FM.updater?.getState?.().hasWaiting ? 'badge-brand' : 'badge-inc'}" id="set-ver-badge">
+                ${FM.updater?.getState?.().hasWaiting ? 'Có bản mới' : `v${FM.APP_VERSION || '2.7.0'}`}
+              </span>
+            </button>
+          </div>
+        </div>
       </div>
     `;
   }
@@ -462,6 +479,22 @@
       await FM.db.setSetting('seeded', true);
       await FM.store.reloadAll();
       FM.sound.del(); FM.micro.toast('Đã xóa sạch'); FM.router.refresh();
+    });
+
+    document.getElementById('set-check-upd-btn')?.addEventListener('click', async () => {
+      FM.sound.tap();
+      const badge = document.getElementById('set-ver-badge');
+      const prevTxt = badge?.textContent;
+      if (badge) badge.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Kiểm tra';
+      const res = await FM.updater?.checkForUpdate?.({ manual: true });
+      if (badge) {
+        if (res?.status === 'available' || res?.status === 'downloading') {
+          badge.className = 'badge badge-brand';
+          badge.textContent = 'Có bản mới';
+        } else {
+          badge.textContent = prevTxt || `v${FM.APP_VERSION || '2.7.0'}`;
+        }
+      }
     });
   }
 
