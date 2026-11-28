@@ -1,5 +1,5 @@
-const APP_VERSION = '2.8.0';
-const CACHE_NAME = 'finmaster-ultra-v28';
+const APP_VERSION = '2.8.1';
+const CACHE_NAME = 'finmaster-ultra-v29';
 const CORE_ASSETS = [
   './',
   './index.html',

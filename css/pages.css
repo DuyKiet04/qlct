@@ -371,14 +371,14 @@
     linear-gradient(0deg, rgba(15, 23, 42, 0.04) 1px, transparent 1px) 0 0 / 28px 28px,
     var(--bg);
 }
-.map-top-overlay { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 20; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.map-top-overlay { position: absolute; top: calc(var(--safe-t) + 8px); left: 10px; right: 10px; z-index: 20; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 .map-top-overlay > * { pointer-events: auto; }
 .map-glass-bar {
   background: var(--surf-glass); backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%);
   border: 1px solid var(--border-hi); border-radius: var(--r-full);
   padding: 5px 10px; box-shadow: var(--sh-md); display: flex; align-items: center; gap: 7px;
 }
-.map-float-tools { position: absolute; right: 10px; top: 92px; z-index: 20; display: flex; flex-direction: column; gap: 6px; }
+.map-float-tools { position: absolute; right: 10px; top: calc(var(--safe-t) + 88px); z-index: 20; display: flex; flex-direction: column; gap: 6px; }
 .map-tool-btn {
   width: 34px; height: 34px; border-radius: 12px;
   background: var(--surf-glass); backdrop-filter: blur(14px);

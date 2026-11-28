@@ -348,7 +348,7 @@ input[type="month"]::-webkit-date-and-time-value {
 .ubs-sheet {
   position: absolute; left: 0; right: 0; bottom: 0;
   height: var(--sheet-h, auto);
-  max-height: 94%;
+  max-height: calc(100% - max(24px, var(--safe-t) + 6px));
   background: var(--bg-elev);
   backdrop-filter: blur(32px) saturate(200%);
   -webkit-backdrop-filter: blur(32px) saturate(200%);
