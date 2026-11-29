@@ -124,6 +124,13 @@
             <input type="number" class="input" id="dp-amt" value="${rem}">
             <input type="text" class="input" id="dp-note" placeholder="Ghi chú trả...">
           </div>
+          <div class="field">
+            <label class="field-lbl">${debt.direction === 'borrowed' ? 'Trừ tiền từ ví' : 'Cộng tiền vào ví'}</label>
+            <select class="input" id="dp-wal">
+              <option value="">Chỉ ghi nhận tiến độ (không đụng ví)</option>
+              ${FM.state.wallets.map((w) => `<option value="${w.id}">${w.name} (${FM.util.fmtShort(w.balance, true)})</option>`).join('')}
+            </select>
+          </div>
           <button class="btn btn-primary btn-full btn-sm" id="dp-pay-btn"><i class="fa-solid fa-check"></i> Ghi nhận thanh toán</button>
         </div>
       ` : ''}
@@ -152,11 +159,28 @@
         body.querySelector('#dp-pay-btn')?.addEventListener('click', async () => {
           const payAmt = Number(body.querySelector('#dp-amt').value);
           if (!payAmt || payAmt <= 0) return;
+          const payNote = body.querySelector('#dp-note').value.trim() || 'Thanh toán';
+          const wid = body.querySelector('#dp-wal')?.value;
           debt.paidAmount = Math.min(debt.amount, (debt.paidAmount || 0) + payAmt);
           debt.payments = debt.payments || [];
-          debt.payments.unshift({ amount: payAmt, date: FM.util.todayISO(), note: body.querySelector('#dp-note').value.trim() || 'Thanh toán' });
+          debt.payments.unshift({ amount: payAmt, date: FM.util.todayISO(), walletId: wid ? Number(wid) : null, note: payNote });
           await FM.db.put('debts', debt);
-          await FM.store.reloadAll();
+          if (wid) {
+            const txType = debt.direction === 'borrowed' ? 'expense' : 'income';
+            const cat = FM.state.categories.find((c) => c.type === txType) || FM.state.categories[0];
+            await FM.store.saveTransaction({
+              type: txType,
+              amount: payAmt,
+              categoryId: cat?.id || 1,
+              walletId: Number(wid),
+              date: FM.util.todayISO(),
+              time: FM.util.nowTime(),
+              note: `${debt.direction === 'borrowed' ? 'Trả nợ' : 'Thu nợ'}: ${debt.person}${payNote !== 'Thanh toán' ? ` (${payNote})` : ''}`,
+              isWork: false
+            });
+          } else {
+            await FM.store.reloadAll();
+          }
           FM.sound.coin();
           if (debt.paidAmount >= debt.amount) FM.micro.confetti();
           FM.sheet.close(); FM.router.refresh();
@@ -196,5 +220,5 @@
     bindList();
   }
 
-  FM.pages.debts = { render, mount, openDebtSheet };
+  FM.pages.debts = { render, mount, openDebtSheet, openDebtDetailSheet };
 })(window.FM = window.FM || {});

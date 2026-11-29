@@ -1,5 +1,5 @@
 /* =========================================================
-   FinMaster Core — Backup & Export (JSON / CSV / Excel)
+   FinMaster Core — Backup, iOS Share Sheet & Export (JSON / CSV / Excel / Trip)
    ========================================================= */
 (function (FM) {
   function downloadBlob(blob, filename) {
@@ -13,18 +13,38 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  async function exportJSON() {
-    const payload = { app: 'FinMaster', version: 1, exportedAt: new Date().toISOString(), data: {} };
+  async function shareOrDownloadBlob(blob, filename, title = 'FinMaster Backup') {
+    try {
+      if (typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+        const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title });
+          return 'shared';
+        }
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return 'cancelled';
+    }
+    downloadBlob(blob, filename);
+    return 'downloaded';
+  }
+
+  async function exportJSON(opts = {}) {
+    const payload = { app: 'FinMaster', version: FM.APP_VERSION || '3.0.0', exportedAt: new Date().toISOString(), data: {} };
     for (const storeName of FM.db.STORES) {
       payload.data[storeName] = await FM.db.getAll(storeName);
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    downloadBlob(blob, `finmaster-backup-${FM.util.todayISO()}.json`);
-    FM.sound.success();
-    FM.micro.toast('📤 Đã xuất file sao lưu JSON');
+    const filename = `finmaster-backup-${FM.util.todayISO()}.json`;
+    const mode = opts.share ? await shareOrDownloadBlob(blob, filename, 'Sao lưu FinMaster JSON') : (downloadBlob(blob, filename), 'downloaded');
+    if (mode !== 'cancelled') {
+      await FM.store?.setSetting?.('lastBackupAt', new Date().toISOString());
+      FM.sound.success();
+      FM.micro.toast(mode === 'shared' ? '📤 Đã chia sẻ file sao lưu JSON' : '📤 Đã xuất file sao lưu JSON');
+    }
   }
 
-  function exportCSV() {
+  async function exportCSV(opts = {}) {
     const rows = [['Ngày', 'Giờ', 'Loại', 'Số tiền', 'Danh mục', 'Ví', 'Đi làm', 'Địa điểm', 'Ghi chú']];
     FM.state.transactions.forEach((t) => {
       const cat = FM.util.getCategory(t.categoryId);
@@ -32,20 +52,24 @@
       const typeLabel = t.type === 'income' ? 'Thu nhập' : t.type === 'transfer' ? 'Chuyển ví' : 'Chi tiêu';
       rows.push([
         t.date, t.time || '', typeLabel, t.amount, cat.name, wal.name,
-        t.isWork ? 'Có' : 'Không', t.location || '', t.note || ''
+        FM.util.isWorkTx?.(t) ? 'Có' : 'Không', t.location || '', t.note || ''
       ]);
     });
     const csv = '\uFEFF' + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `finmaster-giaodich-${FM.util.todayISO()}.csv`);
-    FM.sound.success();
-    FM.micro.toast('📊 Đã xuất file CSV');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const filename = `finmaster-giaodich-${FM.util.todayISO()}.csv`;
+    const mode = opts.share ? await shareOrDownloadBlob(blob, filename, 'Xuất giao dịch CSV') : (downloadBlob(blob, filename), 'downloaded');
+    if (mode !== 'cancelled') {
+      FM.sound.success();
+      FM.micro.toast('📊 Đã xuất file CSV');
+    }
   }
 
   function escXml(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
-  function exportExcel() {
+  async function exportExcel(opts = {}) {
     const txs = FM.state.transactions;
     const rowsXml = txs.map((t) => {
       const cat = FM.util.getCategory(t.categoryId);
@@ -82,9 +106,35 @@
  </Worksheet>
 </Workbook>`;
 
-    downloadBlob(new Blob([xml], { type: 'application/vnd.ms-excel' }), `finmaster-excel-${FM.util.todayISO()}.xls`);
+    const blob = new Blob([xml], { type: 'application/vnd.ms-excel' });
+    const filename = `finmaster-excel-${FM.util.todayISO()}.xls`;
+    const mode = opts.share ? await shareOrDownloadBlob(blob, filename, 'Xuất Excel FinMaster') : (downloadBlob(blob, filename), 'downloaded');
+    if (mode !== 'cancelled') {
+      FM.sound.success();
+      FM.micro.toast('📑 Đã xuất bảng tính Excel (.xls)');
+    }
+  }
+
+  async function exportTripSummary(summary) {
+    if (!summary) return;
+    const payload = {
+      title: summary.title,
+      date: summary.date,
+      totalExpense: summary.totalExp,
+      totalIncome: summary.totalInc,
+      locations: summary.locationList || [],
+      journals: (summary.journals || []).map((j) => ({ title: j.title, workNote: j.workNote, content: j.content })),
+      transactions: (summary.txs || []).map((t) => ({
+        date: t.date, time: t.time, type: t.type, amount: t.amount,
+        category: FM.util.getCategory(t.categoryId).name,
+        wallet: FM.util.getWallet(t.walletId).name,
+        location: t.location || '', note: t.note || ''
+      }))
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    await shareOrDownloadBlob(blob, `finmaster-trip-${summary.date}.json`, summary.title || 'Báo cáo chuyến đi');
     FM.sound.success();
-    FM.micro.toast('📑 Đã xuất bảng tính Excel (.xls)');
+    FM.micro.toast('🧳 Đã xuất báo cáo ngày/chuyến đi');
   }
 
   async function importJSON(file) {
@@ -108,5 +158,5 @@
     FM.router.refresh();
   }
 
-  FM.backup = { exportJSON, exportCSV, exportExcel, importJSON };
+  FM.backup = { exportJSON, exportCSV, exportExcel, exportTripSummary, importJSON, shareOrDownloadBlob };
 })(window.FM = window.FM || {});

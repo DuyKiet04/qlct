@@ -144,6 +144,7 @@
     wallets:      { label: 'Ví',       title: 'Thêm ví mới',              open: () => FM.pages.wallets?.openWalletSheet?.() },
     savings:      { label: 'Mục tiêu', title: 'Thêm mục tiêu tiết kiệm',  open: () => FM.pages.savings?.openGoalSheet?.() },
     debts:        { label: 'Nợ',       title: 'Thêm khoản nợ',            open: () => FM.pages.debts?.openDebtSheet?.() },
+    installments: { label: 'Trả góp',  title: 'Thêm khoản trả góp',       open: () => FM.pages.installments?.openInstallmentSheet?.() },
     journal:      { label: 'Nhật ký',  title: 'Viết nhật ký mới',         open: () => FM.pages.journal?.openJournalSheet?.() },
     calendar:     { label: 'Ngày',     title: 'Thêm giao dịch theo ngày', open: () => FM.pages.calendar?.openAddSheet?.() },
     transactions: { label: '',         title: 'Thêm giao dịch',           open: () => FM.pages.transactions?.openAddSheet?.() },
@@ -251,27 +252,37 @@
 
   function openSpotlightSheet() {
     const shortcuts = [
-      { id: 'wallets',  ico: 'fa-wallet',           lbl: 'Ví tiền' },
-      { id: 'budget',   ico: 'fa-bullseye',         lbl: 'Ngân sách' },
-      { id: 'savings',  ico: 'fa-piggy-bank',       lbl: 'Tiết kiệm' },
-      { id: 'debts',    ico: 'fa-handshake',        lbl: 'Khoản nợ' },
-      { id: 'calendar', ico: 'fa-calendar-days',    lbl: 'Lịch' },
-      { id: 'map',      ico: 'fa-map-location-dot', lbl: 'Bản đồ' },
-      { id: 'journal',  ico: 'fa-book-open',        lbl: 'Nhật ký' },
-      { id: 'settings', ico: 'fa-gear',             lbl: 'Cài đặt' }
+      { id: 'wallets',      ico: 'fa-wallet',           lbl: 'Ví tiền' },
+      { id: 'budget',       ico: 'fa-bullseye',         lbl: 'Ngân sách' },
+      { id: 'savings',      ico: 'fa-piggy-bank',       lbl: 'Tiết kiệm' },
+      { id: 'debts',        ico: 'fa-handshake',        lbl: 'Khoản nợ' },
+      { id: 'installments', ico: 'fa-credit-card',      lbl: 'Trả góp' },
+      { id: 'calendar',     ico: 'fa-calendar-days',    lbl: 'Lịch' },
+      { id: 'map',          ico: 'fa-map-location-dot', lbl: 'Bản đồ' },
+      { id: 'journal',      ico: 'fa-book-open',        lbl: 'Nhật ký' },
+      { id: 'settings',     ico: 'fa-gear',             lbl: 'Cài đặt' }
     ];
 
     const renderResults = (q) => {
       const term = q.trim().toLowerCase();
       if (!term) {
         return `
-          <div class="grid-4 mb-8">
-            ${shortcuts.map((s) => `
-              <button class="quick-pill-btn" data-spgo="${s.id}">
-                <i class="fa-solid ${s.ico} c-brand" style="font-size:13px;"></i>
-                <span>${s.lbl}</span>
-              </button>
-            `).join('')}
+          <div class="grid-3 mb-8">
+            ${(() => {
+              const badges = FM.store.getPageBadges ? FM.store.getPageBadges() : {};
+              return shortcuts.map((s) => {
+                const badgeHtml = FM.util.renderCountBadge ? FM.util.renderCountBadge(badges[s.id], 'dock') : '';
+                return `
+                  <button class="quick-pill-btn" data-spgo="${s.id}">
+                    <span class="qd-ico-wrap" style="width:24px;height:20px;">
+                      <i class="fa-solid ${s.ico} c-brand" style="font-size:13px;"></i>
+                      ${badgeHtml}
+                    </span>
+                    <span>${s.lbl}</span>
+                  </button>
+                `;
+              }).join('');
+            })()}
           </div>
           <div class="flex col g-4">
             ${FM.state.transactions.slice(0, 4).map((t) => {
@@ -371,10 +382,11 @@
       {
         label: 'Tài chính',
         items: [
-          { id: 'budget',  ico: 'fa-bullseye',   title: 'Ngân sách' },
-          { id: 'wallets', ico: 'fa-wallet',     title: 'Ví tiền' },
-          { id: 'savings', ico: 'fa-piggy-bank', title: 'Tiết kiệm' },
-          { id: 'debts',   ico: 'fa-handshake',  title: 'Khoản nợ' }
+          { id: 'budget',       ico: 'fa-bullseye',    title: 'Ngân sách' },
+          { id: 'wallets',      ico: 'fa-wallet',      title: 'Ví tiền' },
+          { id: 'savings',      ico: 'fa-piggy-bank',  title: 'Tiết kiệm' },
+          { id: 'debts',        ico: 'fa-handshake',   title: 'Khoản nợ' },
+          { id: 'installments', ico: 'fa-credit-card', title: 'Trả góp' }
         ]
       },
       {
@@ -407,13 +419,20 @@
         ${groups.map((g) => `
           <div class="drw-group-lbl">${g.label}</div>
           <div class="drw-list">
-            ${g.items.map((it) => `
-              <button type="button" class="drw-row ${FM.state.currentPage === it.id ? 'active' : ''}" data-go="${it.id}">
-                <i class="fa-solid ${it.ico}"></i>
-                <span class="f1">${it.title}</span>
-                ${FM.state.currentPage === it.id ? '<i class="fa-solid fa-circle" style="font-size:5px;"></i>' : ''}
-              </button>
-            `).join('')}
+            ${(() => {
+              const badges = FM.store.getPageBadges ? FM.store.getPageBadges() : {};
+              return g.items.map((it) => {
+                const badgeHtml = FM.util.renderCountBadge ? FM.util.renderCountBadge(badges[it.id], 'drawer') : '';
+                return `
+                  <button type="button" class="drw-row ${FM.state.currentPage === it.id ? 'active' : ''}" data-go="${it.id}">
+                    <i class="fa-solid ${it.ico}"></i>
+                    <span class="f1">${it.title}</span>
+                    ${badgeHtml}
+                    ${FM.state.currentPage === it.id ? '<i class="fa-solid fa-circle" style="font-size:5px;"></i>' : ''}
+                  </button>
+                `;
+              }).join('');
+            })()}
           </div>
         `).join('')}
       </div>
@@ -462,7 +481,10 @@
     dateEl.textContent = FM.util.fmtFullViDate();
 
     walletLbl.textContent = s.activeWalletId === 'all' ? 'Tất cả' : FM.util.getWallet(s.activeWalletId).name;
-    alertDot.classList.toggle('show', FM.store.getAlerts().length > 0);
+    const alertCount = FM.store.getAlerts().length;
+    alertDot.textContent = alertCount > 9 ? '9+' : (alertCount > 0 ? String(alertCount) : '');
+    alertDot.classList.toggle('show', alertCount > 0);
+    alertDot.classList.toggle('has-num', alertCount > 0);
   }
 
   function syncActive(pageId, tabId) {
@@ -519,16 +541,46 @@
   function openNotificationsSheet() {
     const alerts = FM.store.getAlerts();
     const html = alerts.length
-      ? `<div class="flex col g-6">${alerts.map((a) => `
-          <div class="card flex items-c g-8">
+      ? `<div class="flex col g-6">${alerts.map((a, idx) => `
+          <div class="card flex items-c g-8 card-tap" data-alertidx="${idx}">
             <div class="ico-box ico-box-sm" style="background:${a.level === 'danger' ? 'var(--exp-bg)' : 'var(--warn-bg)'};color:${a.level === 'danger' ? 'var(--exp)' : 'var(--warn)'}">
               <i class="fa-solid ${a.level === 'danger' ? 'fa-triangle-exclamation' : 'fa-bell'}"></i>
             </div>
-            <div class="f1"><div class="t-xs fw-7">${a.title}</div><div class="t-2xs c-2 num">${a.detail}</div></div>
+            <div class="f1" style="min-width:0">
+              <div class="t-xs fw-7 ellipsis">${a.title}</div>
+              <div class="t-2xs c-2 num ellipsis">${a.detail}</div>
+            </div>
+            ${a.kind === 'installment'
+              ? `<button type="button" class="btn btn-primary btn-xs" data-alertpay="${a.installmentId}">Đóng</button>`
+              : a.page ? '<i class="fa-solid fa-chevron-right t-2xs c-3"></i>' : ''}
           </div>`).join('')}
         </div>`
       : `<div class="empty-box"><div class="empty-ico"><i class="fa-regular fa-circle-check c-inc"></i></div><div class="t-xs">Không có thông báo</div></div>`;
-    FM.sheet.open({ title: 'Thông báo', mode: 'compact', html });
+    FM.sheet.open({
+      title: 'Thông báo',
+      mode: 'compact',
+      html,
+      onMount: (body) => {
+        body.querySelectorAll('[data-alertpay]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            FM.sound.tap();
+            const it = FM.state.installments.find((x) => Number(x.id) === Number(b.dataset.alertpay));
+            FM.sheet.close();
+            if (it) FM.pages.installments?.openPaySheet?.(it);
+          });
+        });
+        body.querySelectorAll('[data-alertidx]').forEach((row) => {
+          const item = alerts[Number(row.dataset.alertidx)];
+          if (!item?.page) return;
+          row.addEventListener('click', () => {
+            FM.sound.tap();
+            FM.sheet.close();
+            FM.router.go(item.page);
+          });
+        });
+      }
+    });
   }
 
   FM.nav = { mountShell, updateHeader, syncActive, openDrawer, closeDrawer, openSpotlightSheet };

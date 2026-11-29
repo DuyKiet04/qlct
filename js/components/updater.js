@@ -2,7 +2,7 @@
    FinMaster Auto-Updater — Service Worker Version & Reload UI
    ========================================================= */
 (function (FM) {
-  const APP_VERSION = '2.8.1';
+  const APP_VERSION = '3.1.5';
   const CHECK_INTERVAL_MS = 15 * 60 * 1000;
   const RESUME_THROTTLE_MS = 30 * 1000;
 

@@ -11,14 +11,23 @@
     wallets:      { title: 'Ví tiền',    tab: 'dashboard' },
     savings:      { title: 'Tiết kiệm',  tab: 'dashboard' },
     debts:        { title: 'Khoản nợ',   tab: 'dashboard' },
+    installments: { title: 'Trả góp',    tab: 'dashboard' },
     map:          { title: 'Bản đồ',     tab: 'map', full: true },
     journal:      { title: 'Nhật ký',    tab: 'settings' },
     settings:     { title: 'Cá nhân',    tab: 'settings' }
   };
 
+  const TAB_ORDER = {
+    dashboard: 0, wallets: 0, budget: 0, savings: 0, debts: 0, installments: 0,
+    transactions: 1, calendar: 1,
+    stats: 2, map: 2,
+    settings: 3, journal: 3
+  };
+
   let navToken = 0;
   let navTimer = null;
   let navResolve = null;
+  let lastTabIdx = 0;
 
   function cancelPendingNav() {
     if (navTimer) {
@@ -59,12 +68,17 @@
     FM.nav?.syncActive(pageId, meta.tab);
     FM.nav?.closeDrawer();
 
+    const prevIdx = lastTabIdx;
+    const nextIdx = TAB_ORDER[pageId] ?? 0;
+    const dirCls = nextIdx > prevIdx ? 'dir-next' : nextIdx < prevIdx ? 'dir-prev' : '';
+    lastTabIdx = nextIdx;
+
     cancelPendingNav();
     const token = ++navToken;
     const delay = FM.skeleton ? FM.skeleton.pageDelay(pageId, opts) : 0;
 
     if (delay <= 0 || !FM.skeleton) {
-      renderCurrent(opts, { reveal: Boolean(opts.reveal) });
+      renderCurrent(opts, { reveal: Boolean(opts.reveal), dirCls });
       return Promise.resolve(true);
     }
 
@@ -78,7 +92,7 @@
           resolve(false);
           return;
         }
-        renderCurrent(opts, { reveal: true });
+        renderCurrent(opts, { reveal: true, dirCls });
         resolve(true);
       }, delay);
     });
@@ -89,9 +103,11 @@
     const main = document.getElementById('main-content');
     const renderer = FM.pages[pageId];
     if (renderer && typeof renderer.render === 'function') {
-      main.innerHTML = `<div class="page-view${metaOpts.reveal ? ' sk-reveal' : ''}">${renderer.render(opts)}</div>`;
+      const animCls = `${metaOpts.reveal ? ' sk-reveal' : ''}${metaOpts.dirCls ? ` ${metaOpts.dirCls}` : ''}`;
+      main.innerHTML = `<div class="page-view${animCls}">${renderer.render(opts)}</div>`;
       if (typeof renderer.mount === 'function') renderer.mount(opts);
       FM.micro?.bindLiquidSegs?.(main);
+      FM.micro?.bindPrivacyPeek?.(main);
       if (pageId !== 'map') {
         FM.micro?.bindTitaniumTilt?.(main);
         FM.micro?.staggerEntrance?.(main);

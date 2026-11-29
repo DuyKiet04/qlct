@@ -20,12 +20,25 @@
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(ellipse 90% 38% at 50% -10%, var(--brand-tint), transparent 70%),
-    radial-gradient(circle at 92% 16%, rgba(0, 122, 255, 0.06), transparent 52%),
+    radial-gradient(ellipse 92% 40% at 12% -6%, var(--brand-soft), transparent 68%),
+    radial-gradient(circle at 92% 18%, var(--info-bg), transparent 54%),
+    radial-gradient(circle at 15% 86%, var(--violet-bg), transparent 56%),
     var(--bg);
-  transition: transform var(--sheet-ms) var(--ease), border-radius var(--sheet-ms) var(--ease), filter var(--sheet-ms) var(--ease);
+  transition: transform var(--sheet-ms) var(--ease), border-radius var(--sheet-ms) var(--ease), filter var(--sheet-ms) var(--ease), background 0.35s var(--ease);
   transform-origin: center top;
   will-change: transform;
+}
+html[data-mood-tint="warn"] #app-shell {
+  background:
+    radial-gradient(ellipse 92% 40% at 15% -6%, var(--warn-bg), transparent 68%),
+    radial-gradient(circle at 90% 18%, var(--brand-tint), transparent 54%),
+    var(--bg);
+}
+html[data-mood-tint="danger"] #app-shell {
+  background:
+    radial-gradient(ellipse 92% 40% at 15% -6%, var(--exp-bg), transparent 68%),
+    radial-gradient(circle at 90% 18%, var(--warn-bg), transparent 54%),
+    var(--bg);
 }
 
 #app-shell.parallaxed {
@@ -50,6 +63,11 @@
   justify-content: space-between;
   gap: 8px;
   flex-shrink: 0;
+  transition: padding 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
+}
+#app-header.is-scrolled {
+  background: var(--bg-elev);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08), inset 0 1px 0 var(--border-hi);
 }
 
 .hdr-user { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
@@ -123,9 +141,26 @@
   background: var(--exp);
   box-shadow: 0 0 0 1.5px var(--surf);
   display: none;
+  pointer-events: none;
 }
-.hdr-badge-dot.show { display: block; animation: pulseDot 2s infinite; }
-@keyframes pulseDot { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+.hdr-badge-dot.has-num {
+  top: 1px;
+  right: 1px;
+  width: auto;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3.5px;
+  border-radius: 99px;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 1.5px var(--bg), 0 2px 5px rgba(255, 59, 48, 0.34);
+}
+.hdr-badge-dot.show { display: inline-flex; align-items: center; justify-content: center; animation: pulseDot 2.2s infinite; }
+@keyframes pulseDot { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 
 /* ── Main Scroll Area ── */
 #main-content {
@@ -143,6 +178,47 @@
 @keyframes pageReveal {
   from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+.page-view.dir-next,
+.page-view.sk-reveal.dir-next { animation: fmSlideNext 0.24s var(--ease) both; }
+.page-view.dir-prev,
+.page-view.sk-reveal.dir-prev { animation: fmSlidePrev 0.24s var(--ease) both; }
+@keyframes fmSlideNext {
+  from { opacity: 0; transform: translateX(18px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes fmSlidePrev {
+  from { opacity: 0; transform: translateX(-18px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+#fm-ptr-pill {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  margin: 0 auto 6px;
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: var(--surf-glass);
+  border: 1px solid var(--border);
+  box-shadow: var(--sh-sm);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--brand);
+  opacity: 0;
+  transform: translateY(-16px) scale(0.88);
+  pointer-events: none;
+  transition: opacity 0.18s, transform 0.2s var(--spring);
+}
+#fm-ptr-pill.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
 }
 
 /* ── iOS 26 Floating Liquid Glass Dock (4 Tabs + Decoupled Glass Action Orb) ── */

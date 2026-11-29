@@ -8,10 +8,13 @@
     type: 'all',
     month: '',
     walletId: 'all',
+    tag: 'all',
     minAmount: '',
     maxAmount: ''
   };
   let prefsHydrated = false;
+  let bulkMode = false;
+  const selectedIds = new Set();
 
   function hydrateFilter() {
     if (prefsHydrated) return;
@@ -22,6 +25,7 @@
     filter.type = p.txType || 'all';
     filter.month = p.txMonth || '';
     filter.walletId = p.txWalletId || 'all';
+    filter.tag = p.txTag || 'all';
   }
 
   function persistFilter() {
@@ -29,7 +33,8 @@
       txView: filter.view,
       txType: filter.type,
       txMonth: filter.month,
-      txWalletId: filter.walletId
+      txWalletId: filter.walletId,
+      txTag: filter.tag
     });
   }
 
@@ -60,6 +65,7 @@
     const amtCls = isInc ? 'c-inc' : isTr ? 'c-1' : 'c-exp';
 
     const contentHtml = `
+      ${bulkMode ? `<span class="tx-chk ${selectedIds.has(t.id) ? 'on' : ''}" data-txchk="${t.id}">${selectedIds.has(t.id) ? '<i class="fa-solid fa-check"></i>' : ''}</span>` : ''}
       <div class="ico-box" style="background:${bg}">${iconHtml}</div>
       <div class="f1" style="min-width:0">
         <div class="flex items-c g-4">
@@ -87,11 +93,14 @@
 
   function getFiltered() {
     let list = FM.store.filteredTransactionsByWallet(FM.state.transactions);
-    if (filter.type === 'work') list = list.filter((t) => !!t.isWork);
+    if (filter.type === 'work') list = list.filter((t) => FM.util.isWorkTx ? FM.util.isWorkTx(t) : !!t.isWork);
     else if (filter.type !== 'all') list = list.filter((t) => t.type === filter.type);
 
     if (filter.month) list = list.filter((t) => t.date && t.date.startsWith(filter.month));
     if (filter.walletId !== 'all') list = list.filter((t) => Number(t.walletId) === Number(filter.walletId));
+    if (filter.tag === 'photo') list = list.filter((t) => !!t.imageId);
+    else if (filter.tag === 'recurring') list = list.filter((t) => !!t.recurringId);
+    else if (filter.tag === 'location') list = list.filter((t) => !!t.location);
     if (filter.minAmount) list = list.filter((t) => t.amount >= Number(filter.minAmount));
     if (filter.maxAmount) list = list.filter((t) => t.amount <= Number(filter.maxAmount));
     if (filter.search.trim()) {
@@ -208,7 +217,7 @@
     hydrateFilter();
     const list = getFiltered();
     const { totalIn, totalOut, net, incPct, expPct } = computeCashflowSummary(list);
-    const activeFilters = [filter.month, filter.walletId !== 'all', filter.minAmount, filter.maxAmount].filter(Boolean).length;
+    const activeFilters = [filter.month, filter.walletId !== 'all', filter.tag !== 'all', filter.minAmount, filter.maxAmount].filter(Boolean).length;
     const curYM = FM.util.todayISO().slice(0, 7);
 
     return `
@@ -223,6 +232,9 @@
             </div>
             <button class="pill ${filter.month === curYM ? 'active' : ''}" id="tx-curmonth-chip">
               <i class="fa-regular fa-calendar"></i> T.${Number(curYM.slice(5))}
+            </button>
+            <button class="pill ${bulkMode ? 'active' : ''}" id="tx-bulk-btn" title="Chọn nhiều">
+              <i class="fa-solid fa-list-check"></i>${bulkMode && selectedIds.size ? ` ${selectedIds.size}` : ''}
             </button>
             <button class="pill ${activeFilters ? 'active' : ''}" id="tx-filter-btn">
               <i class="fa-solid fa-sliders"></i>${activeFilters ? ` ${activeFilters}` : ''}
@@ -276,8 +288,26 @@
 
         <!-- Feed Container -->
         <div id="tx-list-container">${renderFeedHTML(list)}</div>
+
+        ${bulkMode ? `
+          <div class="tx-bulk-bar" id="tx-bulk-bar">
+            <span class="t-xs fw-8 num">${selectedIds.size} đã chọn</span>
+            <div class="flex items-c g-4">
+              <button type="button" class="btn btn-soft btn-xs" id="bulk-cat-btn" ${selectedIds.size ? '' : 'disabled'}><i class="fa-solid fa-tags"></i> DM</button>
+              <button type="button" class="btn btn-soft btn-xs" id="bulk-work-btn" ${selectedIds.size ? '' : 'disabled'}><i class="fa-solid fa-briefcase"></i> Làm</button>
+              <button type="button" class="btn btn-danger btn-xs" id="bulk-del-btn" ${selectedIds.size ? '' : 'disabled'}><i class="fa-solid fa-trash"></i> Xóa</button>
+            </div>
+          </div>
+        ` : ''}
       </div>
     `;
+  }
+
+  function toggleBulkSelection(id) {
+    const numId = Number(id);
+    if (selectedIds.has(numId)) selectedIds.delete(numId);
+    else selectedIds.add(numId);
+    FM.router.refresh();
   }
 
   function bindFeed() {
@@ -289,14 +319,87 @@
     });
 
     FM.swipeRow.bindAll(document.getElementById('tx-list-container'), {
-      onTap: (id) => { FM.sound.tap(); openDetail(id); },
+      onTap: (id) => {
+        FM.sound.tap();
+        if (bulkMode) toggleBulkSelection(id);
+        else openDetail(id);
+      },
       onEdit: (id) => FM.pages.addTransaction.open({ editId: id }),
       onEditCategory: (id) => openCategoryForTx(id),
       onDelete: async (id) => {
+        const snapshot = FM.state.transactions.find((t) => Number(t.id) === Number(id));
         await FM.store.deleteTransaction(id);
-        FM.micro.toast('Đã xóa giao dịch');
         FM.router.refresh();
+        FM.micro.toast('Đã xóa giao dịch', snapshot ? {
+          duration: 4200,
+          actionLabel: 'Hoàn tác',
+          onAction: async () => {
+            const { id: _old, createdAt: _c, ...rest } = snapshot;
+            await FM.store.saveTransaction(rest);
+            FM.sound.coin();
+            FM.micro.toast('Đã khôi phục giao dịch');
+            FM.router.refresh();
+          }
+        } : 2200);
       }
+    });
+
+    FM.micro?.bindLongPressContext?.(document.getElementById('tx-list-container'), '.sw-wrap', (wrap) => {
+      const id = Number(wrap.dataset.swid);
+      const t = FM.state.transactions.find((x) => Number(x.id) === id);
+      if (!t) return null;
+      const cat = FM.util.getCategory(t.categoryId);
+      const items = [
+        {
+          label: 'Nhân bản cho hôm nay',
+          icon: 'fa-clone',
+          onClick: async () => {
+            const { id: _old, createdAt: _c, recurringId: _r, ...rest } = t;
+            await FM.store.saveTransaction({ ...rest, date: FM.util.todayISO(), time: FM.util.nowTime() });
+            FM.sound.coin();
+            FM.micro.toast(`⚡ Đã nhân bản: ${t.note || cat.name}`);
+            FM.router.refresh();
+          }
+        },
+        {
+          label: 'Chỉnh sửa giao dịch',
+          icon: 'fa-pen',
+          onClick: () => FM.pages.addTransaction.open({ editId: t.id })
+        }
+      ];
+      if (t.lat && t.lng) {
+        items.push({
+          label: 'Xem vị trí trên Bản đồ',
+          icon: 'fa-map-location-dot',
+          onClick: () => FM.router.go('map')
+        });
+      }
+      items.push({
+        label: 'Xóa giao dịch',
+        icon: 'fa-trash',
+        danger: true,
+        onClick: async () => {
+          const snap = { ...t };
+          await FM.store.deleteTransaction(t.id);
+          FM.sound.del();
+          FM.router.refresh();
+          FM.micro.toast('Đã xóa giao dịch', {
+            duration: 4200,
+            actionLabel: 'Hoàn tác',
+            onAction: async () => {
+              const { id: _old, createdAt: _c, ...rest } = snap;
+              await FM.store.saveTransaction(rest);
+              FM.sound.coin();
+              FM.router.refresh();
+            }
+          });
+        }
+      });
+      return {
+        title: t.note || cat.name,
+        subtitle: `${t.type === 'income' ? '+' : '-'}${FM.util.fmt(t.amount)} · ${FM.util.fmtDateShort(t.date)}`,
+        items
+      };
     });
   }
 
@@ -378,6 +481,74 @@
       });
     });
 
+    document.getElementById('tx-bulk-btn')?.addEventListener('click', () => {
+      FM.sound.tap();
+      bulkMode = !bulkMode;
+      if (!bulkMode) selectedIds.clear();
+      FM.router.refresh();
+    });
+
+    document.getElementById('bulk-work-btn')?.addEventListener('click', async () => {
+      if (!selectedIds.size) return;
+      const txs = FM.state.transactions.filter((t) => selectedIds.has(t.id));
+      const nextWork = txs.some((t) => !t.isWork);
+      for (const t of txs) {
+        await FM.db.put('transactions', { ...t, isWork: nextWork });
+      }
+      await FM.store.reloadAll();
+      FM.sound.success();
+      FM.micro.toast(`${nextWork ? 'Đã gắn' : 'Đã gỡ'} nhãn Đi làm (${txs.length} GD)`);
+      selectedIds.clear();
+      bulkMode = false;
+      FM.router.refresh();
+    });
+
+    document.getElementById('bulk-cat-btn')?.addEventListener('click', () => {
+      if (!selectedIds.size) return;
+      FM.sound.tap();
+      FM.sheet.open({
+        title: `Đổi danh mục (${selectedIds.size} GD)`,
+        mode: 'compact',
+        html: `<div class="grid-3 g-6">${FM.state.categories.map((c) => `
+          <button type="button" class="card flex col items-c g-4 card-tap" style="padding:9px 5px;" data-bcat="${c.id}">
+            <div class="ico-box ico-box-sm" style="background:${c.color}">${FM.util.renderIcon(c.emoji, c.iconColor)}</div>
+            <span class="t-2xs fw-7 ellipsis w-full text-c">${c.name}</span>
+          </button>
+        `).join('')}</div>`,
+        onMount: (bBody) => {
+          bBody.querySelectorAll('[data-bcat]').forEach((cb) => {
+            cb.addEventListener('click', async () => {
+              const cid = Number(cb.dataset.bcat);
+              const txs = FM.state.transactions.filter((t) => selectedIds.has(t.id));
+              for (const t of txs) {
+                if (t.type !== 'transfer') await FM.db.put('transactions', { ...t, categoryId: cid });
+              }
+              await FM.store.reloadAll();
+              FM.sound.success();
+              FM.sheet.close();
+              selectedIds.clear();
+              bulkMode = false;
+              FM.micro.toast(`Đã chuyển ${txs.length} GD → ${FM.util.getCategory(cid).name}`);
+              FM.router.refresh();
+            });
+          });
+        }
+      });
+    });
+
+    document.getElementById('bulk-del-btn')?.addEventListener('click', async () => {
+      if (!selectedIds.size) return;
+      if (!confirm(`Xóa ${selectedIds.size} giao dịch đã chọn?`)) return;
+      for (const id of Array.from(selectedIds)) {
+        await FM.store.deleteTransaction(id);
+      }
+      FM.sound.del();
+      FM.micro.toast(`Đã xóa ${selectedIds.size} giao dịch`);
+      selectedIds.clear();
+      bulkMode = false;
+      FM.router.refresh();
+    });
+
     document.getElementById('tx-filter-btn')?.addEventListener('click', () => {
       FM.sound.tap();
       openFilterSheet();
@@ -400,6 +571,15 @@
           ${FM.state.wallets.map((w) => `<option value="${w.id}" ${String(filter.walletId) === String(w.id) ? 'selected' : ''}>${w.name}</option>`).join('')}
         </select>
       </div>
+      <div class="field">
+        <label class="field-lbl">Nhãn đặc biệt</label>
+        <select class="input" id="flt-tag">
+          <option value="all" ${filter.tag === 'all' ? 'selected' : ''}>Tất cả</option>
+          <option value="photo" ${filter.tag === 'photo' ? 'selected' : ''}>Có ảnh hóa đơn</option>
+          <option value="location" ${filter.tag === 'location' ? 'selected' : ''}>Có gắn vị trí</option>
+          <option value="recurring" ${filter.tag === 'recurring' ? 'selected' : ''}>Tạo tự động định kỳ</option>
+        </select>
+      </div>
       <div class="grid-2 field" style="margin-bottom:0">
         <div><label class="field-lbl">Từ (₫)</label><input type="number" class="input" id="flt-min" value="${filter.minAmount}"></div>
         <div><label class="field-lbl">Đến (₫)</label><input type="number" class="input" id="flt-max" value="${filter.maxAmount}"></div>
@@ -412,7 +592,7 @@
       footerHtml: FM.micro.biSliderHTML({ cancelLabel: 'Hủy', confirmLabel: 'Lọc' }),
       onMount: (body, footer) => {
         body.querySelector('#flt-reset').addEventListener('click', () => {
-          filter.type = 'all'; filter.month = ''; filter.walletId = 'all'; filter.minAmount = ''; filter.maxAmount = '';
+          filter.type = 'all'; filter.month = ''; filter.walletId = 'all'; filter.tag = 'all'; filter.minAmount = ''; filter.maxAmount = '';
           persistFilter();
           FM.sound.tap(); FM.sheet.close(); FM.router.refresh();
         });
@@ -421,6 +601,7 @@
           onConfirm: () => {
             filter.month = body.querySelector('#flt-month').value;
             filter.walletId = body.querySelector('#flt-wallet').value;
+            filter.tag = body.querySelector('#flt-tag').value;
             filter.minAmount = body.querySelector('#flt-min').value;
             filter.maxAmount = body.querySelector('#flt-max').value;
             persistFilter();
@@ -711,9 +892,15 @@
           });
 
           body.querySelector('#cd-del')?.addEventListener('click', async () => {
-            if (!confirm(`Xóa danh mục "${original.name}"?`)) return;
-            await FM.db.remove('categories', Number(catId));
-            await FM.store.reloadAll();
+            const others = FM.state.categories.filter((c) => c.id !== Number(catId) && c.type === original.type);
+            const fallback = others[0] || FM.state.categories.find((c) => c.id !== Number(catId));
+            if (catTxs.length > 0 && fallback) {
+              if (!confirm(`Chuyển ${catTxs.length} GD sang "${fallback.name}" và xóa danh mục "${original.name}"?`)) return;
+              await FM.store.deleteCategorySafe(Number(catId), fallback.id);
+            } else {
+              if (!confirm(`Xóa danh mục "${original.name}"?`)) return;
+              await FM.store.deleteCategorySafe(Number(catId), null);
+            }
             FM.sound.del();
             FM.sheet.close();
             FM.micro.toast('Đã xóa danh mục');

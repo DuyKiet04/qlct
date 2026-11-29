@@ -7,10 +7,12 @@
   function toast(message, durationOrOpts = 2200) {
     const el = document.getElementById('toast-container');
     if (!el) return;
-    const dur = typeof durationOrOpts === 'number' ? durationOrOpts : (durationOrOpts?.duration || 2200);
+    const isObj = typeof durationOrOpts === 'object' && durationOrOpts !== null;
+    const actionFn = isObj && typeof durationOrOpts.onAction === 'function' ? durationOrOpts.onAction : null;
+    const dur = typeof durationOrOpts === 'number' ? durationOrOpts : (durationOrOpts?.duration || (actionFn ? 4000 : 2200));
     const msgLow = String(message || '').toLowerCase();
     let ico = 'fa-circle-check', col = '#34D399';
-    if (typeof durationOrOpts === 'object' && durationOrOpts?.icon) {
+    if (isObj && durationOrOpts.icon) {
       ico = durationOrOpts.icon; col = durationOrOpts.color || '#34D399';
     } else if (/lỗi|không|nhập|vượt/.test(msgLow)) {
       ico = 'fa-circle-exclamation'; col = '#FB7185';
@@ -21,10 +23,26 @@
     } else if (/vệ tinh|gps/.test(msgLow)) {
       ico = 'fa-location-crosshairs'; col = '#38BDF8';
     }
-    el.innerHTML = `<i class="fa-solid ${ico}" style="color:${col};font-size:12px;"></i><span>${message}</span>`;
+
+    el.classList.toggle('has-action', Boolean(actionFn));
+    el.style.setProperty('--toast-ms', `${dur}ms`);
+    el.innerHTML = `
+      <i class="fa-solid ${ico}" style="color:${col};font-size:12px;"></i>
+      <span class="ellipsis">${message}</span>
+      ${actionFn ? `<button type="button" class="toast-undo-btn" id="toast-act-btn">${durationOrOpts.actionLabel || 'Hoàn tác'}</button>` : ''}
+      ${actionFn ? '<div class="toast-bar"></div>' : ''}
+    `;
     el.classList.add('show');
+    if (actionFn) {
+      el.querySelector('#toast-act-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        clearTimeout(toastTimer);
+        el.classList.remove('show', 'has-action');
+        actionFn();
+      });
+    }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), dur);
+    toastTimer = setTimeout(() => el.classList.remove('show', 'has-action'), dur);
   }
 
   function countUp(el, target, suffix = ' ₫') {
@@ -1234,12 +1252,226 @@
     });
   }
 
+  function maskableHTML(text, cls = '', id = '') {
+    const hidden = !!FM.state?.settings?.hideBalance;
+    const idStr = id ? `id="${id}"` : '';
+    if (!hidden) return `<span ${idStr} class="${cls}">${text}</span>`;
+    return `<span ${idStr} class="${cls} privacy-blur" data-privpeek="1" title="Chạm giữ để xem nhanh">${text}</span>`;
+  }
+
+  function bindPrivacyPeek(root) {
+    if (!root) return;
+    root.querySelectorAll('[data-privpeek]').forEach((el) => {
+      if (el._privBound) return;
+      el._privBound = true;
+      const show = () => { el.classList.add('is-peeking'); };
+      const hide = () => { el.classList.remove('is-peeking'); };
+      el.addEventListener('pointerdown', show);
+      el.addEventListener('touchstart', show, { passive: true });
+      el.addEventListener('pointerup', hide);
+      el.addEventListener('pointercancel', hide);
+      el.addEventListener('pointerleave', hide);
+      el.addEventListener('touchend', hide, { passive: true });
+    });
+  }
+
+  function bindScrollAndPTR(mainEl) {
+    if (!mainEl || mainEl._ptrBound) return;
+    mainEl._ptrBound = true;
+    const header = document.getElementById('app-header');
+    mainEl.addEventListener('scroll', () => {
+      if (header) header.classList.toggle('is-scrolled', mainEl.scrollTop > 10);
+    }, { passive: true });
+
+    let startY = 0;
+    let pulled = false;
+    const ensurePill = () => {
+      let pill = document.getElementById('fm-ptr-pill');
+      if (!pill) {
+        pill = document.createElement('div');
+        pill.id = 'fm-ptr-pill';
+        pill.innerHTML = '<i class="fa-solid fa-rotate"></i><span>Kéo để làm mới</span>';
+        mainEl.prepend(pill);
+      }
+      return pill;
+    };
+
+    mainEl.addEventListener('touchstart', (e) => {
+      startY = mainEl.scrollTop <= 0 ? (e.touches?.[0]?.clientY || 0) : -1;
+      pulled = false;
+    }, { passive: true });
+
+    mainEl.addEventListener('touchmove', (e) => {
+      if (startY < 0 || mainEl.scrollTop > 0) return;
+      const dy = (e.touches?.[0]?.clientY || 0) - startY;
+      if (dy > 28) {
+        const pill = ensurePill();
+        pill.classList.add('show');
+        pulled = dy > 68;
+        const txt = pill.querySelector('span');
+        if (txt) txt.textContent = pulled ? 'Thả để cập nhật' : 'Kéo xuống để làm mới';
+      }
+    }, { passive: true });
+
+    mainEl.addEventListener('touchend', async () => {
+      const pill = document.getElementById('fm-ptr-pill');
+      if (pulled && pill) {
+        FM.sound.tap();
+        const txt = pill.querySelector('span');
+        const ico = pill.querySelector('i');
+        if (txt) txt.textContent = 'Đang đồng bộ...';
+        if (ico) ico.classList.add('fa-spin');
+        try {
+          await FM.store?.applyDueRecurring?.();
+          FM.updater?.checkForUpdate?.({ manual: false });
+        } catch (_) {}
+        setTimeout(() => {
+          pill.classList.remove('show');
+          if (ico) ico.classList.remove('fa-spin');
+          FM.router?.refresh?.({ skeleton: true });
+        }, 280);
+      } else if (pill) {
+        pill.classList.remove('show');
+      }
+      startY = -1;
+      pulled = false;
+    }, { passive: true });
+  }
+
+  function showContextMenu({ title = '', subtitle = '', items = [] } = {}) {
+    document.querySelector('.fm-ctx-backdrop')?.remove?.();
+    const wrap = document.createElement('div');
+    wrap.className = 'fm-ctx-backdrop';
+    wrap.innerHTML = `
+      <div class="fm-ctx-menu" role="menu">
+        ${title ? `
+          <div class="fm-ctx-head">
+            <div class="t-xs fw-8 ellipsis">${title}</div>
+            ${subtitle ? `<div class="t-2xs c-3 ellipsis mt-2">${subtitle}</div>` : ''}
+          </div>
+        ` : ''}
+        ${items.map((it, idx) => `
+          <button type="button" class="fm-ctx-row ${it.danger ? 'danger' : ''}" data-ctxidx="${idx}">
+            <span>${it.label}</span>
+            <i class="fa-solid ${it.icon || 'fa-chevron-right'}"></i>
+          </button>
+        `).join('')}
+      </div>
+    `;
+    const close = () => wrap.remove?.();
+    wrap.addEventListener('click', (e) => {
+      if (e.target === wrap) { FM.sound.tap(); close(); }
+    });
+    wrap.querySelectorAll('[data-ctxidx]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const item = items[Number(b.dataset.ctxidx)];
+        close();
+        FM.sound.tap();
+        item?.onClick?.();
+      });
+    });
+    document.body.appendChild(wrap);
+  }
+
+  function bindLongPressContext(container, itemSelector, getSpec) {
+    if (!container || typeof getSpec !== 'function') return;
+    container.querySelectorAll(itemSelector).forEach((el) => {
+      let timer = null;
+      let sx = 0, sy = 0;
+      const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+      const start = (x, y) => {
+        cancel();
+        sx = x; sy = y;
+        timer = setTimeout(() => {
+          timer = null;
+          const spec = getSpec(el);
+          if (spec && spec.items?.length) {
+            FM.sound.tap();
+            showContextMenu(spec);
+          }
+        }, 460);
+      };
+      el.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button')) return;
+        const t = e.touches?.[0];
+        if (t) start(t.clientX, t.clientY);
+      }, { passive: true });
+      el.addEventListener('touchmove', (e) => {
+        const t = e.touches?.[0];
+        if (t && (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8)) cancel();
+      }, { passive: true });
+      el.addEventListener('touchend', cancel, { passive: true });
+      el.addEventListener('touchcancel', cancel, { passive: true });
+      el.addEventListener('contextmenu', (e) => {
+        const spec = getSpec(el);
+        if (spec && spec.items?.length) {
+          e.preventDefault();
+          FM.sound.tap();
+          showContextMenu(spec);
+        }
+      });
+    });
+  }
+
+  function bindHeroDeck(trackEl, dotsEl) {
+    if (!trackEl) return;
+    const dots = dotsEl ? Array.from(dotsEl.querySelectorAll('.hero-dot')) : [];
+    const slides = Array.from(trackEl.querySelectorAll('.hero-deck-slide'));
+    let cur = Math.max(0, Math.min(slides.length - 1, Number(FM.state.prefs?.heroSlide) || 0));
+
+    const setActive = (idx) => {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      dots.forEach((d, i) => d.classList.toggle('active', i === cur));
+    };
+
+    const goSlide = (idx, smooth = true) => {
+      setActive(idx);
+      const w = trackEl.clientWidth || 340;
+      if (typeof trackEl.scrollTo === 'function') {
+        trackEl.scrollTo({ left: cur * w, behavior: smooth ? 'smooth' : 'auto' });
+      } else {
+        trackEl.scrollLeft = cur * w;
+      }
+      FM.store?.savePrefs?.({ heroSlide: cur });
+    };
+
+    setActive(cur);
+    if (cur > 0) setTimeout(() => goSlide(cur, false), 0);
+
+    let scrollEndTimer = null;
+    trackEl.addEventListener('scroll', () => {
+      clearTimeout(scrollEndTimer);
+      scrollEndTimer = setTimeout(() => {
+        const w = trackEl.clientWidth || 340;
+        if (w > 0) {
+          const next = Math.round(trackEl.scrollLeft / w);
+          if (next !== cur) {
+            setActive(next);
+            FM.sound.tap();
+            FM.store?.savePrefs?.({ heroSlide: cur });
+          }
+        }
+      }, 90);
+    }, { passive: true });
+
+    dots.forEach((dot, idx) => {
+      dot.addEventListener('click', () => {
+        FM.sound.tap();
+        goSlide(idx, true);
+      });
+    });
+
+    return { goSlide };
+  }
+
   FM.micro = {
     toast, countUp, confetti,
     biSliderHTML, bindBiSlider,
     rtlSliderHTML, bindRtlSlider,
     bindTitaniumTilt, staggerEntrance,
     ensureLiquidGlassSVG, bindLiquidSegs,
-    openPhotoShowcase, renderShowcaseCanvas
+    openPhotoShowcase, renderShowcaseCanvas,
+    maskableHTML, bindPrivacyPeek, bindScrollAndPTR,
+    showContextMenu, bindLongPressContext, bindHeroDeck
   };
 })(window.FM = window.FM || {});

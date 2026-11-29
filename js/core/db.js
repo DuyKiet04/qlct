@@ -3,7 +3,7 @@
    ========================================================= */
 (function (FM) {
   const DB_NAME = 'FinMasterDB';
-  const DB_VER = 1;
+  const DB_VER = 5;
   const STORES = [
     'transactions',
     'wallets',
@@ -11,6 +11,7 @@
     'budgets',
     'goals',
     'debts',
+    'installments',
     'journal',
     'recurring',
     'images',
@@ -19,41 +20,73 @@
 
   let _db = null;
 
-  function open() {
-    if (_db) return Promise.resolve(_db);
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VER);
-      req.onupgradeneeded = (e) => {
-        const db = e.target.result;
-        STORES.forEach((name) => {
-          if (!db.objectStoreNames.contains(name)) {
-            if (name === 'settings') {
-              db.createObjectStore(name, { keyPath: 'key' });
-            } else {
-              const store = db.createObjectStore(name, { keyPath: 'id', autoIncrement: true });
-              if (name === 'transactions') {
-                store.createIndex('date', 'date', { unique: false });
-                store.createIndex('walletId', 'walletId', { unique: false });
-                store.createIndex('categoryId', 'categoryId', { unique: false });
-              }
-              if (name === 'journal') {
-                store.createIndex('date', 'date', { unique: false });
-              }
-            }
+  function ensureStores(db) {
+    STORES.forEach((name) => {
+      if (!db.objectStoreNames.contains(name)) {
+        if (name === 'settings') {
+          db.createObjectStore(name, { keyPath: 'key' });
+        } else {
+          const store = db.createObjectStore(name, { keyPath: 'id', autoIncrement: true });
+          if (name === 'transactions') {
+            store.createIndex('date', 'date', { unique: false });
+            store.createIndex('walletId', 'walletId', { unique: false });
+            store.createIndex('categoryId', 'categoryId', { unique: false });
           }
-        });
-      };
-      req.onsuccess = (e) => {
-        _db = e.target.result;
-        _db.onclose = () => { _db = null; };
-        _db.onversionchange = () => {
-          try { _db.close(); } catch (_) {}
-          _db = null;
-        };
-        resolve(_db);
-      };
-      req.onerror = () => reject(req.error);
+          if (name === 'journal') {
+            store.createIndex('date', 'date', { unique: false });
+          }
+          if (name === 'installments') {
+            store.createIndex('dueDay', 'dueDay', { unique: false });
+          }
+        }
+      }
     });
+  }
+
+  function bindDbLifecycle(db) {
+    _db = db;
+    _db.onclose = () => { _db = null; };
+    _db.onversionchange = () => {
+      try { _db.close(); } catch (_) {}
+      _db = null;
+    };
+    return _db;
+  }
+
+  function openWithVersion(ver) {
+    return new Promise((resolve, reject) => {
+      const req = ver !== undefined ? indexedDB.open(DB_NAME, ver) : indexedDB.open(DB_NAME);
+      req.onupgradeneeded = (e) => ensureStores(e.target.result);
+      req.onsuccess = (e) => resolve(e.target.result);
+      req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('Database bị khóa bởi tab khác'));
+    });
+  }
+
+  async function open() {
+    if (_db) return _db;
+    try {
+      const db = await openWithVersion(DB_VER);
+      const missing = STORES.filter((s) => !db.objectStoreNames.contains(s));
+      if (missing.length === 0) return bindDbLifecycle(db);
+      const nextVer = (Number(db.version) || DB_VER) + 1;
+      try { db.close(); } catch (_) {}
+      const upgraded = await openWithVersion(nextVer);
+      return bindDbLifecycle(upgraded);
+    } catch (err) {
+      const msg = String(err?.message || err || '');
+      const isVersionErr = err?.name === 'VersionError' || /less than the existing version/i.test(msg);
+      if (!isVersionErr) throw err;
+
+      // Self-heal when browser already holds FinMasterDB at a higher schema version
+      const curDb = await openWithVersion(undefined);
+      const missing = STORES.filter((s) => !curDb.objectStoreNames.contains(s));
+      if (missing.length === 0) return bindDbLifecycle(curDb);
+      const nextVer = (Number(curDb.version) || DB_VER) + 1;
+      try { curDb.close(); } catch (_) {}
+      const upgraded = await openWithVersion(nextVer);
+      return bindDbLifecycle(upgraded);
+    }
   }
 
   async function txStore(storeName, mode = 'readonly') {
@@ -281,6 +314,51 @@
       direction: 'borrowed', person: 'Trả góp thẻ', amount: 4500000, paidAmount: 1500000,
       dueDate: isoOffset(12), note: 'Tai nghe',
       payments: [{ amount: 1500000, date: isoOffset(-15), note: 'Kỳ 1/3' }],
+      createdAt: new Date().toISOString()
+    });
+
+    const curDay = new Date().getDate();
+    const soonDay = Math.min(28, curDay + 2);
+    await add('installments', {
+      title: 'iPhone 17 Pro',
+      provider: 'Thẻ tín dụng 0%',
+      icon: 'fa-mobile-screen-button',
+      walletId: wBank,
+      categoryId: catByName('Mua sắm'),
+      itemPrice: 32000000,
+      downPayment: 8000000,
+      totalMonths: 12,
+      paidMonths: 4,
+      monthlyAmount: 2050000,
+      conversionFee: 600000,
+      dueDay: soonDay,
+      startDate: prevMonthDate(soonDay),
+      lastPaidYM: '',
+      note: 'Trả góp 0% 12T qua thẻ MB',
+      payments: [
+        { term: 4, amount: 2050000, date: prevMonthDate(soonDay), note: 'Kỳ 4/12' }
+      ],
+      createdAt: new Date().toISOString()
+    });
+    await add('installments', {
+      title: 'Tai nghe AirPods Max',
+      provider: 'MoMo Ví Trả Sau',
+      icon: 'fa-headphones',
+      walletId: wMomo,
+      categoryId: catByName('Mua sắm'),
+      itemPrice: 12000000,
+      downPayment: 0,
+      totalMonths: 6,
+      paidMonths: 2,
+      monthlyAmount: 2120000,
+      conversionFee: 0,
+      dueDay: Math.max(1, Math.min(28, curDay + 8)),
+      startDate: prevMonthDate(10),
+      lastPaidYM: nowYM,
+      note: 'Góp 6 kỳ qua MoMo',
+      payments: [
+        { term: 2, amount: 2120000, date: isoOffset(-5), note: 'Kỳ 2/6' }
+      ],
       createdAt: new Date().toISOString()
     });
 

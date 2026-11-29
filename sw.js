@@ -1,10 +1,13 @@
-const APP_VERSION = '2.8.1';
-const CACHE_NAME = 'finmaster-ultra-v29';
+const APP_VERSION = '3.1.5';
+const CACHE_NAME = 'finmaster-ultra-v40';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './assets/icon.svg',
+  './assets/icon-180.png',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
   './css/tokens.css',
   './css/base.css',
   './css/layout.css',
@@ -14,6 +17,7 @@ const CORE_ASSETS = [
   './js/core/sound.js',
   './js/core/image.js',
   './js/core/receipt-ocr.js',
+  './js/core/bank-parser.js',
   './js/core/state.js',
   './js/core/backup.js',
   './js/core/router.js',
@@ -34,6 +38,7 @@ const CORE_ASSETS = [
   './js/pages/wallets.js',
   './js/pages/savings.js',
   './js/pages/debts.js',
+  './js/pages/installments.js',
   './js/pages/map.js',
   './js/pages/journal.js',
   './js/pages/settings.js',
@@ -41,11 +46,8 @@ const CORE_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  const isFreshInstall = !self.registration?.active;
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => {
-      if (isFreshInstall) return self.skipWaiting();
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
   );
 });
 
@@ -77,6 +79,26 @@ self.addEventListener('message', (event) => {
       event.source.postMessage(payload);
     }
   }
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification?.close?.();
+  const targetPage = event.notification?.data?.page || 'installments';
+  const targetId = event.notification?.data?.installmentId || null;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) {
+          client.focus();
+          client.postMessage({ type: 'OPEN_PAGE', page: targetPage, installmentId: targetId });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(`./index.html?page=${encodeURIComponent(targetPage)}`);
+      }
+    })
+  );
 });
 
 self.addEventListener('fetch', (event) => {

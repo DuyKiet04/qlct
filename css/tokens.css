@@ -241,3 +241,133 @@
   --brand-tint:   rgba(28, 142, 255, 0.16);
   --brand-glow:   rgba(28, 142, 255, 0.36);
 }
+
+/* 7. Warm Editorial (Paper Cream & Terracotta Earth) */
+[data-theme="editorial"] {
+  --bg:           #F5F2EB;
+  --bg-2:         #EAE4D7;
+  --bg-elev:      rgba(253, 251, 247, 0.94);
+  --surf:         rgba(253, 251, 247, 0.90);
+  --surf-2:       rgba(92, 74, 54, 0.09);
+  --surf-glass:   rgba(249, 246, 239, 0.82);
+  --border:       rgba(72, 56, 38, 0.11);
+  --text:         #1F1B17;
+  --text-2:       #5A5147;
+  --text-3:       #8F8578;
+  --brand:        #D97757;
+  --brand-d:      #BC5A3A;
+  --brand-l:      #E8977C;
+  --brand-soft:   rgba(217, 119, 87, 0.16);
+  --brand-tint:   rgba(217, 119, 87, 0.11);
+  --brand-glow:   rgba(217, 119, 87, 0.30);
+}
+[data-theme="editorial"][data-dark="1"] {
+  --bg:           #171513;
+  --bg-2:         #23201C;
+  --bg-elev:      rgba(35, 32, 28, 0.94);
+  --surf:         rgba(33, 30, 27, 0.88);
+  --surf-2:       rgba(245, 240, 230, 0.12);
+  --surf-glass:   rgba(28, 25, 22, 0.82);
+  --text:         #F6F1E7;
+  --text-2:       #C5BCAF;
+  --text-3:       #847B70;
+  --brand:        #E48667;
+  --brand-d:      #D97757;
+  --brand-l:      #F2AC94;
+  --brand-soft:   rgba(228, 134, 103, 0.22);
+  --brand-tint:   rgba(228, 134, 103, 0.16);
+  --brand-glow:   rgba(228, 134, 103, 0.36);
+}
+
+/* 8. Nothing Mono (Stark Monochrome + Signal Red Dot) */
+[data-theme="nothing"] {
+  --bg:           #F7F7F7;
+  --bg-2:         #E9E9EB;
+  --surf:         rgba(255, 255, 255, 0.94);
+  --surf-glass:   rgba(247, 247, 247, 0.84);
+  --border:       rgba(17, 17, 17, 0.14);
+  --brand:        #D71921;
+  --brand-d:      #B01118;
+  --brand-l:      #FF3B42;
+  --brand-soft:   rgba(215, 25, 33, 0.14);
+  --brand-tint:   rgba(215, 25, 33, 0.10);
+  --brand-glow:   rgba(215, 25, 33, 0.28);
+}
+[data-theme="nothing"][data-dark="1"] {
+  --bg:           #000000;
+  --bg-2:         #111113;
+  --bg-elev:      rgba(17, 17, 19, 0.95);
+  --surf:         rgba(16, 16, 18, 0.92);
+  --surf-glass:   rgba(10, 10, 12, 0.86);
+  --border:       rgba(255, 255, 255, 0.16);
+  --brand:        #FF2E2E;
+  --brand-d:      #D71921;
+  --brand-l:      #FF6666;
+  --brand-soft:   rgba(255, 46, 46, 0.22);
+  --brand-tint:   rgba(255, 46, 46, 0.16);
+  --brand-glow:   rgba(255, 46, 46, 0.38);
+}
+
+/* 9. Matcha Zen (Herbal Moss Green & Calm Sage) */
+[data-theme="matcha"] {
+  --bg:           #F3F6F1;
+  --bg-2:         #E4ECE0;
+  --surf:         rgba(255, 255, 255, 0.91);
+  --surf-glass:   rgba(246, 250, 244, 0.82);
+  --brand:        #3D6B4F;
+  --brand-d:      #2C523B;
+  --brand-l:      #58916D;
+  --brand-soft:   rgba(61, 107, 79, 0.15);
+  --brand-tint:   rgba(61, 107, 79, 0.11);
+  --brand-glow:   rgba(61, 107, 79, 0.28);
+}
+[data-theme="matcha"][data-dark="1"] {
+  --bg:           #0D1510;
+  --bg-2:         #16221B;
+  --bg-elev:      rgba(22, 34, 27, 0.93);
+  --surf:         rgba(22, 34, 27, 0.88);
+  --surf-glass:   rgba(16, 26, 20, 0.84);
+  --brand:        #65A87D;
+  --brand-d:      #3D6B4F;
+  --brand-l:      #89C49D;
+  --brand-soft:   rgba(101, 168, 125, 0.22);
+  --brand-tint:   rgba(101, 168, 125, 0.16);
+  --brand-glow:   rgba(101, 168, 125, 0.36);
+}
+
+/* 10. Aurora Glass (Astral Violet & Prism Cyan) */
+[data-theme="aurora"] {
+  --bg:           #EFF2FC;
+  --bg-2:         #E1E6F7;
+  --surf:         rgba(255, 255, 255, 0.86);
+  --surf-glass:   rgba(244, 246, 255, 0.76);
+  --brand:        #7C5CFF;
+  --brand-d:      #5E3EE0;
+  --brand-l:      #A18AFF;
+  --brand-soft:   rgba(124, 92, 255, 0.16);
+  --brand-tint:   rgba(124, 92, 255, 0.11);
+  --brand-glow:   rgba(124, 92, 255, 0.32);
+}
+[data-theme="aurora"][data-dark="1"] {
+  --bg:           #070915;
+  --bg-2:         #11152B;
+  --bg-elev:      rgba(17, 21, 43, 0.90);
+  --surf:         rgba(17, 21, 43, 0.82);
+  --surf-glass:   rgba(12, 15, 34, 0.78);
+  --brand:        #9B82FF;
+  --brand-d:      #7C5CFF;
+  --brand-l:      #BBA9FF;
+  --brand-soft:   rgba(155, 130, 255, 0.24);
+  --brand-tint:   rgba(155, 130, 255, 0.17);
+  --brand-glow:   rgba(155, 130, 255, 0.42);
+}
+
+/* Cozy Comfortable Display Density */
+html[data-density="cozy"] body { font-size: 13px; }
+html[data-density="cozy"] .t-2xs { font-size: 10.5px; }
+html[data-density="cozy"] .t-xs  { font-size: 11.5px; }
+html[data-density="cozy"] .t-sm  { font-size: 12.5px; }
+html[data-density="cozy"] .t-md  { font-size: 13.5px; }
+html[data-density="cozy"] .t-lg  { font-size: 15px; }
+html[data-density="cozy"] .card  { padding: 13px 14px; }
+html[data-density="cozy"] .bento-tile { padding: 11px 12px; }

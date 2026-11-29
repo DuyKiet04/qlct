@@ -410,6 +410,29 @@
     `;
   }
 
+  function pageInstallments() {
+    return `
+      <div class="flex col g-8 sk-page">
+        <div class="card-titanium">
+          <div class="flex just-b items-c">${pill('94px', 14)}<div class="flex g-4">${pill('54px', 16)}${pill('54px', 18)}</div></div>
+          <div class="flex just-b items-c mt-6">
+            ${line('52%', 'sk-line-xl sk-strong')}
+            ${line('62px', 'sk-line-sm')}
+          </div>
+          <div class="flex just-b mt-6">${line('36%', 'sk-line-xs')}${line('28%', 'sk-line-xs')}</div>
+        </div>
+        <div class="card" style="padding:9px 11px;">
+          <div class="flex just-b mb-6">${line('44%', 'sk-line')}${line('24%', 'sk-line-xs')}</div>
+          <div class="inst-fc-grid">
+            ${[82, 82, 60, 40, 20].map((h) => `<div class="inst-fc-col">${line('26px', 'sk-line-xs')}<div class="sk" style="width:100%;height:${Math.round(h * 0.36)}px;border-radius:6px;"></div>${line('18px', 'sk-line-xs')}</div>`).join('')}
+          </div>
+        </div>
+        ${seg(4)}
+        ${rows(3, 'budget')}
+      </div>
+    `;
+  }
+
   const PAGE_BUILDERS = {
     dashboard: pageDashboard,
     transactions: pageTransactions,
@@ -419,6 +442,7 @@
     wallets: pageWallets,
     savings: pageSavings,
     debts: pageDebts,
+    installments: pageInstallments,
     map: pageMap,
     journal: pageJournal,
     settings: pageSettings

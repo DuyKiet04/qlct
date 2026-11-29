@@ -134,6 +134,7 @@
             <span class="badge badge-info num">${allEntries.length} bài</span>
             ${photoCount ? `<span class="badge badge-inc num">${photoCount} ảnh</span>` : ''}
             ${streak > 0 ? `<span class="badge badge-brand num"><i class="fa-solid fa-fire"></i> ${streak}N</span>` : ''}
+            <button type="button" class="btn btn-soft btn-xs" id="jr-trip-btn" style="padding:3px 7px;font-size:9.5px;"><i class="fa-solid fa-images"></i> Album</button>
           </div>
         </div>
 
@@ -398,7 +399,68 @@
     }
   }
 
+  function openTripSummarySheet() {
+    const trips = FM.store.getTripSummaries ? FM.store.getTripSummaries() : [];
+    const html = trips.length ? `
+      <div class="flex col g-8">
+        ${trips.slice(0, 12).map((tr, idx) => `
+          <div class="card" style="padding:9px 11px;">
+            <div class="flex items-c just-b g-6 mb-4">
+              <div class="f1" style="min-width:0">
+                <div class="t-xs fw-8 ellipsis">${tr.title}</div>
+                <div class="t-2xs c-3">${FM.util.fmtDateShort(tr.date)} · ${tr.txs.length} GD${tr.locationList.length ? ` · ${tr.locationList[0]}` : ''}</div>
+              </div>
+              <div class="text-r" style="flex-shrink:0">
+                <div class="t-xs fw-8 num c-exp">-${FM.util.fmtShort(tr.totalExp, true)}</div>
+                <button type="button" class="btn btn-soft btn-xs mt-2" data-exptrip="${idx}" style="padding:2px 7px;font-size:9px;"><i class="fa-solid fa-share-nodes"></i> Xuất</button>
+              </div>
+            </div>
+            ${tr.photos.length ? `
+              <div class="trip-photo-strip">
+                ${tr.photos.slice(0, 6).map((p, pIdx) => `<img src="${p.src}" alt="${p.caption}" data-tripphoto="${idx}:${pIdx}">`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
+      </div>
+    ` : `
+      <div class="card empty-box">
+        <div class="empty-ico"><i class="fa-solid fa-images"></i></div>
+        <div class="t-xs fw-7">Chưa có Album / Ngày công tác</div>
+        <div class="t-2xs c-3 mt-4">Ghi chi tiêu kèm ảnh hoặc viết nhật ký cùng ngày để tự gom Album.</div>
+      </div>
+    `;
+    FM.sheet.open({
+      title: 'Album Chuyến đi & Nhật ký',
+      mode: 'medium',
+      html,
+      onMount: (body) => {
+        body.querySelectorAll('[data-exptrip]').forEach((b) => {
+          b.addEventListener('click', () => {
+            FM.sound.tap();
+            const tr = trips[Number(b.dataset.exptrip)];
+            if (tr) FM.backup?.exportTripSummary?.(tr);
+          });
+        });
+        body.querySelectorAll('[data-tripphoto]').forEach((img) => {
+          img.addEventListener('click', () => {
+            const [ti, pi] = img.dataset.tripphoto.split(':').map(Number);
+            const ph = trips[ti]?.photos?.[pi];
+            if (ph) {
+              FM.sound.tap();
+              FM.micro.openPhotoShowcase({ src: ph.src, tx: ph.tx || null });
+            }
+          });
+        });
+      }
+    });
+  }
+
   function mount() {
+    document.getElementById('jr-trip-btn')?.addEventListener('click', () => {
+      FM.sound.tap();
+      openTripSummarySheet();
+    });
     const searchInp = document.getElementById('jr-search-inp');
     const clrBtn = document.getElementById('jr-search-clr');
     searchInp?.addEventListener('input', (e) => {
@@ -445,5 +507,5 @@
     bindFeed();
   }
 
-  FM.pages.journal = { render, mount, openJournalSheet, openJournalReader };
+  FM.pages.journal = { render, mount, openJournalSheet, openJournalReader, openTripSummarySheet };
 })(window.FM = window.FM || {});

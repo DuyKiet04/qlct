@@ -12,7 +12,8 @@
   <meta name="apple-mobile-web-app-title" content="FinMaster">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
 
   <!-- Font Awesome 6 & Leaflet CSS -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -23,18 +24,26 @@
     (function () {
       try {
         var t = localStorage.getItem('fm_theme') || 'ios26';
-        var d = localStorage.getItem('fm_dark') === '1' ? '1' : '0';
-        var valid = { ios26: 1, google: 1, revolut: 1, stripe: 1, spotify: 1, samsung: 1 };
+        var dm = localStorage.getItem('fm_dark_mode') || '';
+        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var d = dm === 'auto' ? (sysDark ? '1' : '0') : (dm === 'dark' ? '1' : (localStorage.getItem('fm_dark') === '1' ? '1' : '0'));
+        var den = localStorage.getItem('fm_density') === 'cozy' ? 'cozy' : 'compact';
+        var valid = { ios26: 1, google: 1, revolut: 1, stripe: 1, spotify: 1, samsung: 1, editorial: 1, nothing: 1, matcha: 1, aurora: 1 };
         if (!valid[t]) t = 'ios26';
         document.documentElement.setAttribute('data-theme', t);
         document.documentElement.setAttribute('data-dark', d);
+        document.documentElement.setAttribute('data-density', den);
         var metaColors = {
           ios26: ['#F2F2F7', '#000000'],
           google: ['#F3F6FC', '#0E1117'],
           revolut: ['#F4F5F8', '#080A0F'],
           stripe: ['#F6F9FC', '#071324'],
           spotify: ['#F2F8F4', '#121212'],
-          samsung: ['#F1F2F6', '#010101']
+          samsung: ['#F1F2F6', '#010101'],
+          editorial: ['#F5F2EB', '#171513'],
+          nothing: ['#F7F7F7', '#000000'],
+          matcha: ['#F3F6F1', '#0D1510'],
+          aurora: ['#EFF2FC', '#070915']
         };
         var mc = (metaColors[t] || metaColors.ios26)[d === '1' ? 1 : 0];
         var m = document.querySelector('meta[name="theme-color"]');
@@ -90,6 +99,7 @@
   <script defer src="js/core/sound.js"></script>
   <script defer src="js/core/image.js"></script>
   <script defer src="js/core/receipt-ocr.js"></script>
+  <script defer src="js/core/bank-parser.js"></script>
   <script defer src="js/core/state.js"></script>
   <script defer src="js/core/backup.js"></script>
   <script defer src="js/core/router.js"></script>
@@ -114,6 +124,7 @@
   <script defer src="js/pages/wallets.js"></script>
   <script defer src="js/pages/savings.js"></script>
   <script defer src="js/pages/debts.js"></script>
+  <script defer src="js/pages/installments.js"></script>
   <script defer src="js/pages/map.js"></script>
   <script defer src="js/pages/journal.js"></script>
   <script defer src="js/pages/settings.js"></script>
